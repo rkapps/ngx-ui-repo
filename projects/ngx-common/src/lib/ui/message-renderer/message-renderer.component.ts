@@ -29,6 +29,26 @@ const sizeOf = (s: Section): SectionSize | null => {
 
 type SectionRow = { sections: Section[]; paired: boolean };
 
+const nonEmpty = (list: unknown[] | null | undefined) => !!list?.length;
+
+/** False for a section with no data to draw — an empty card list, a table with no rows, blank text. */
+function hasContent(s: Section): boolean {
+    switch (s.type) {
+        case 'context':
+            return !!s.content?.trim();
+        case 'table':
+            return nonEmpty(s.rows) || nonEmpty(s.totals);
+        case 'technicals':
+            return nonEmpty(s.rows);
+        case 'line_chart':
+            return nonEmpty(s.data) || nonEmpty(s.series);
+        case 'consumer_buzz':
+            return nonEmpty(s.sentiment);
+        default:
+            return 'data' in s ? nonEmpty((s as { data?: unknown[] }).data) : true;
+    }
+}
+
 @Component({
     selector: 'app-message-renderer',
     standalone: true,
@@ -196,7 +216,8 @@ export class MessageRendererComponent {
         const rows: SectionRow[] = [];
         // suggested_prompts never renders here (it's shown as prompt chips elsewhere) — exclude it
         // so it can't force a real section into an unwanted paired 2-column layout with an empty sibling.
-        const secs = p.sections.filter(s => s.type !== 'suggested_prompts');
+        // Sections with nothing to show (e.g. empty metric or insight cards when no data came back) are left out.
+        const secs = p.sections.filter(s => s.type !== 'suggested_prompts' && hasContent(s));
         let i = 0;
         while (i < secs.length) {
             const s = secs[i] as Section & { group?: string };
