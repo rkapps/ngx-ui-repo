@@ -290,12 +290,12 @@ export class TurnLogsComponent {
       value: t => t.created_at,
       format: v => (v ? formatDate(v, 'MMM d, HH:mm:ss', this.locale) : ''),
     },
-    { id: 'email', header: 'User', align: 'left', sortable: true, width: '220px', cellTruncate: true, value: t => t.email },
+    { id: 'email', header: 'User', align: 'left', sortable: true, width: '280px', cellTruncate: true, value: t => t.email },
     { id: 'title', header: 'Conversation', align: 'left', sortable: true, fillRemaining: true, minWidth: '200px', cellTruncate: true, value: t => t.title },
     { id: 'sequence', header: '#Turns', align: 'right', sortable: true, width: '110px', value: t => t.sequence },
-    { id: 'agent', header: 'Agent', align: 'left', sortable: true, width: '300px', cellTruncate: true, value: t => t.agent_id || 'Chat' },
-    { id: 'llm', header: 'LLM', align: 'left', sortable: true, width: '220px', cellTruncate: true, value: t => t.llm },
-    { id: 'model', header: 'Model', align: 'left', sortable: true, width: '180px', cellTruncate: true, value: t => t.model },
+    { id: 'agent', header: 'Agent', align: 'left', sortable: true, width: '240px', cellTruncate: true, value: t => t.agent_id || 'Chat' },
+    { id: 'llm', header: 'LLM', align: 'left', sortable: true, width: '140px', cellTruncate: true, value: t => t.llm },
+    { id: 'model', header: 'Model', align: 'left', sortable: true, width: '160px', cellTruncate: true, value: t => t.model },
     {
       id: 'tokens',
       header: 'Tokens',
@@ -319,7 +319,7 @@ export class TurnLogsComponent {
 
   // The user scope only ever sees its own turns, so drop the User column (and its width).
   protected readonly columns = this.scope === 'admin' ? this.allColumns : this.allColumns.filter(c => c.id !== 'email');
-  protected readonly tableMinWidthClass = this.scope === 'admin' ? 'min-w-[1760px]' : 'min-w-[1540px]';
+  protected readonly tableMinWidthClass = this.scope === 'admin' ? 'min-w-[1660px]' : 'min-w-[1380px]';
 
   /** Totals row: one cell per column (widths match), with the row count first, then summed tokens and cost. */
   protected readonly footer = computed<TwangTableFooterCell[] | null>(() => {
