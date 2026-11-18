@@ -204,12 +204,12 @@ export class ThreePanelLayoutComponent implements OnInit {
 function panelClasses(pinned: boolean, collapsed: boolean, expandedWidth: string, minHeight: string): string {
   const desktopWidth = collapsed ? 'w-12' : expandedWidth;
   const stickyAndBox = 'shrink-0 flex-col rounded-lg border border-border bg-white transition-all duration-200 sticky top-0 max-h-[calc(100vh-1rem)] lg:max-h-[calc(100vh-2rem)] xl:max-h-[calc(100vh-3rem)]';
-  // 'responsive' steps its own width up with the viewport (48 -> 64 -> 72 -> 80) instead of a
+  // 'responsive' steps its own width up with the viewport (64 -> 72 -> 80 -> 96) instead of a
   // single fixed size — since it isn't usable at all until `lg` (narrower than that has nowhere
   // to put it), its visibility threshold is `lg`, not the `md` every other preset uses below.
   if (desktopWidth === 'responsive') {
     const display = pinned ? 'flex' : 'hidden lg:flex';
-    return `${display} w-full lg:w-56 2xl:w-64 3xl:w-72 4xl:w-80 ${stickyAndBox} ${minHeight}`;
+    return `${display} w-full lg:w-64 2xl:w-72 3xl:w-80 4xl:w-96 ${stickyAndBox} ${minHeight}`;
   }
   // 'flex' when pinned (visible on mobile too); 'hidden md:flex' otherwise (desktop only) —
   // plain Tailwind classes, not the native [hidden] attribute, so there's no cross-origin

@@ -1,83 +1,88 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { InlineMarkdownPipe } from '../../chat/inline-markdown.pipe';
-import { InsightCardsSection, Signal } from '../message-renderer.types';
+import { InsightCard, InsightCardsSection, Signal } from '../message-renderer.types';
+
+/** rustic-report's insight signal styles: pill label and the signal colour as RGB (for tints). */
+const INSIGHT_STYLES: Partial<Record<Signal, { label: string; rgb: string }>> = {
+    up:      { label: 'POSITIVE', rgb: '21, 128, 61' },   // #15803d
+    down:    { label: 'RISK',     rgb: '185, 28, 28' },   // #b91c1c
+    neutral: { label: 'WATCH',    rgb: '107, 114, 128' }, // #6b7280
+};
+/** The lead panel's tint when the top insight has no signal. */
+const NEUTRAL_RGB = '107, 114, 128';
+/** Display order by signal: positive, watch, risk, then insights without a signal. */
+const SIGNAL_ORDER: Partial<Record<Signal, number>> = { up: 0, neutral: 1, down: 2 };
+const signalRank = (signal: Signal | null | undefined) => (signal ? SIGNAL_ORDER[signal] ?? 3 : 3);
 
 /**
- * rustic-report's insight signal styles: pill label, accent (pill text), its RGB for the pill fill,
- * and the left bar — light grey for neutral, which needn't stand out.
+ * Key insights, layout B: the first insight as a full-width lead panel tinted by its signal,
+ * the rest as a two-column card grid (one column on narrow screens).
  */
-const INSIGHT_STYLES: Partial<Record<Signal, { label: string; accent: string; rgb: string; bar: string }>> = {
-    up:      { label: 'POSITIVE', accent: '#15803d', rgb: '21, 128, 61',   bar: '#15803d' },
-    down:    { label: 'RISK',     accent: '#b91c1c', rgb: '185, 28, 28',   bar: '#b91c1c' },
-    neutral: { label: 'WATCH',    accent: '#6b7280', rgb: '107, 114, 128', bar: '#d1d5db' },
-};
-
 @Component({
     selector: 'app-insight-cards-section',
     standalone: true,
     imports: [InlineMarkdownPipe],
     template: `
-        <div class="rounded-xl border border-gray-200 bg-white overflow-hidden">
+        <div class="min-w-0 rounded-xl border border-gray-200 bg-white overflow-hidden [overflow-wrap:anywhere]">
             @if (section().title) {
                 <div class="px-2 md:px-6 pt-2">
                     <div class="pb-2 border-b-2 border-primary-500">
-                        <h3 class="text-lg font-bold text-gray-800">{{ section().title }}</h3>
+                        <h3 class="min-w-0 text-lg font-bold text-gray-800">{{ section().title }}</h3>
                     </div>
                 </div>
             }
-            <div class="overflow-x-auto">
-            <div class="px-2 py-2 md:px-6 md:py-5">
-            <table class="w-full text-sm min-w-[480px]">
-                <thead>
-                    <tr class="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        <th class="px-1 md:px-3 py-1.5 w-10 text-center">#</th>
-                        <th class="px-1 md:px-3 py-1.5 w-[20%]">Insight</th>
-                        <th class="px-1 md:px-3 py-1.5 w-[55%]">Evidence</th>
-                        <th class="px-1 md:px-3 py-1.5 w-40">Source</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @for (card of section().data; track $index; let i = $index) {
-                        @let style = styleFor(card.signal);
-                        <tr class="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors">
-                            <td class="px-1 md:px-3 pt-1.5 pb-4 w-10 text-center align-top"
-                                [style.box-shadow]="style ? 'inset 3px 0 0 ' + style.bar : null">
-                                <span class="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold"
-                                      [class.bg-emerald-100]="card.signal === 'up'"
-                                      [class.text-emerald-700]="card.signal === 'up'"
-                                      [class.bg-red-100]="card.signal === 'down'"
-                                      [class.text-red-700]="card.signal === 'down'"
-                                      [class.bg-gray-100]="!card.signal || card.signal === 'neutral'"
-                                      [class.text-gray-600]="!card.signal || card.signal === 'neutral'">
-                                    {{ card.number ?? i + 1 }}
-                                </span>
-                            </td>
-                            <td class="px-1 md:px-3 pt-1.5 pb-4 font-medium text-gray-900 align-top">
+            <div class="flex min-w-0 flex-col gap-4 px-2 py-2 md:px-6 md:py-5">
+                @if (lead(); as card) {
+                    @let rgb = styleFor(card.signal)?.rgb ?? neutralRgb;
+                    <div class="min-w-0 rounded-xl"
+                         style="padding: 24px 28px"
+                         [style.background-color]="'rgba(' + rgb + ', 0.07)'"
+                         [style.border]="'1px solid rgba(' + rgb + ', 0.3)'">
+                        <span class="inline-block rounded px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wide"
+                              [style.color]="'rgb(' + rgb + ')'"
+                              [style.background-color]="'rgba(' + rgb + ', 0.15)'">
+                            {{ styleFor(card.signal) ? styleFor(card.signal)!.label + ' · TOP FINDING' : 'TOP FINDING' }}
+                        </span>
+                        <h4 class="mt-2 font-bold text-gray-900 leading-snug" style="font-size: 22px">{{ card.title }}</h4>
+                        <p class="mt-2 text-gray-600 leading-relaxed" style="font-size: 15px" [innerHTML]="card.evidence | inlineMarkdown"></p>
+                        @if (card.source) {
+                            <p class="mt-3 text-xs italic text-gray-500">{{ card.source }}</p>
+                        }
+                    </div>
+                }
+                @if (rest().length) {
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        @for (card of rest(); track $index) {
+                            @let style = styleFor(card.signal);
+                            <div class="flex min-w-0 flex-col rounded-xl border border-gray-200 bg-white p-5">
                                 @if (style) {
-                                    <span class="mb-1 inline-block rounded px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wide"
-                                          [style.color]="style.accent"
-                                          [style.background-color]="'rgba(' + style.rgb + ', 0.2)'">{{ style.label }}</span>
-                                    <br>
+                                    <span class="self-start rounded px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wide"
+                                          [style.color]="'rgb(' + style.rgb + ')'"
+                                          [style.background-color]="'rgba(' + style.rgb + ', 0.15)'">{{ style.label }}</span>
                                 }
-                                {{ card.title }}
-                            </td>
-                            <td class="px-1 md:px-3 pt-1.5 pb-4 text-gray-500 leading-relaxed align-top" [innerHTML]="card.evidence | inlineMarkdown"></td>
-                            <td class="px-1 md:px-3 pt-1.5 pb-4 align-top">
+                                <h4 class="font-semibold text-gray-900 leading-snug" [class.mt-2]="style" style="font-size: 16px">{{ card.title }}</h4>
+                                <p class="mt-1.5 text-gray-600 leading-relaxed" style="font-size: 14px" [innerHTML]="card.evidence | inlineMarkdown"></p>
                                 @if (card.source) {
-                                    <span class="text-xs font-medium text-primary-500">{{ card.source }}</span>
+                                    <p class="mt-auto pt-3 text-xs italic text-gray-500">{{ card.source }}</p>
                                 }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-            </div>
+                            </div>
+                        }
+                    </div>
+                }
             </div>
         </div>
     `,
 })
 export class InsightCardsSectionComponent {
     section = input.required<InsightCardsSection>();
+
+    protected readonly neutralRgb = NEUTRAL_RGB;
+    /** Positive first, then watch, then risk; unsignalled last. Stable, so each group keeps the report's order. */
+    private readonly cards = computed<InsightCard[]>(() =>
+        [...(this.section().data ?? [])].sort((a, b) => signalRank(a.signal) - signalRank(b.signal)),
+    );
+    protected readonly lead = computed(() => this.cards()[0] ?? null);
+    protected readonly rest = computed(() => this.cards().slice(1));
 
     /** Pill and tint for a signalled insight; none for older insights without a signal. */
     protected styleFor(signal: Signal | null | undefined) {

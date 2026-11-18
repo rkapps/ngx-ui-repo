@@ -29,7 +29,8 @@ export type TableRowType = 'data' | 'subtotal' | 'grand_total';
  * A row object. rustic-report: `label` (the first column) + `format` for its numbers + one cell per
  * remaining header. Older wrapper: `row_type` + `cells`, the label being the first cell.
  */
-export interface TableRow             { label?: string; format?: ReportFormat | null; row_type?: TableRowType; cells: TableCellInput[]; }
+/** rustic-report marks a subtotal row with `kind: 'subtotal'`; the older wrapper used `row_type`. */
+export interface TableRow             { label?: string; format?: ReportFormat | null; kind?: 'subtotal' | null; row_type?: TableRowType; cells: TableCellInput[]; }
 export type TableRowInput = TableCellInput[] | TableRow | Record<string, TableCell | string>;
 /** `align` (rustic-report, computed: one per header, missing = left) supersedes the older `column_align`. */
 export interface TableSection         { type: 'table';             title?: string; group?: string; layout?: 'row' | 'column'; headers?: string[]; formats?: (ReportFormat | null)[] | null; align?: ColumnAlign[] | null; column_align?: ColumnAlign[]; rows?: TableRowInput[]; totals?: TableRowInput[] | null; }

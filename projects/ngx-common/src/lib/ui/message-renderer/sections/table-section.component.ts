@@ -37,7 +37,7 @@ export function normalizeRows(source: TableRowInput[] | null | undefined, format
         if (row && typeof row === 'object') {
             // rustic-report: { label, format, cells } — the label is the first column.
             if (isReportRow(row)) {
-                return { rowType: row.row_type, cells: [{ value: row.label }, ...row.cells.map((c, j) => normalizeCell(c, row.format ?? col(j + 1)))] };
+                return { rowType: row.kind === 'subtotal' ? 'subtotal' : row.row_type, cells: [{ value: row.label }, ...row.cells.map((c, j) => normalizeCell(c, row.format ?? col(j + 1)))] };
             }
             // Row wrapper: { row_type, cells: [...] }
             if ('cells' in row && Array.isArray((row as TableRow).cells)) {
@@ -101,19 +101,19 @@ export function tableCsv(headers: string[], rows: NormalizedRow[]): string {
                     }
                     <tbody>
                         @for (row of normalizedRows(); track $index) {
-                            <tr class="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors"
-                                [class.bg-gray-50]="row.rowType === 'subtotal'">
+                            <tr class="border-b border-gray-100 last:border-0 transition-colors"
+                                [class]="row.rowType === 'subtotal' ? 'bg-gray-100/70' : 'hover:bg-gray-50'">
                                 @for (cell of row.cells; track $index; let i = $index) {
                                     <td class="px-2 md:px-3 py-1.5 align-top"
                                         [class.text-left]="alignFor(i) === 'left'"
                                         [class.text-right]="alignFor(i) === 'right'"
                                         [class.text-center]="alignFor(i) === 'center'"
-                                        [class.font-semibold]="row.rowType === 'subtotal'"
-                                        [class.font-medium]="row.rowType !== 'subtotal' && (cell.signal === 'up' || cell.signal === 'down')"
+                                        [class.font-medium]="row.rowType === 'subtotal' || cell.signal === 'up' || cell.signal === 'down'"
                                         [class.text-emerald-600]="cell.signal === 'up'"
                                         [class.text-red-600]="cell.signal === 'down'"
                                         [class.text-amber-600]="cell.signal === 'warning'"
-                                        [class.text-gray-700]="!cell.signal || cell.signal === 'neutral'">
+                                        [class.text-gray-700]="row.rowType !== 'subtotal' && (!cell.signal || cell.signal === 'neutral')"
+                                        [class.text-gray-900]="row.rowType === 'subtotal' && (!cell.signal || cell.signal === 'neutral')">
                                         <div class="inline-flex items-center gap-1 whitespace-nowrap">
                                             @if (cell.indicator === 'arrow') {
                                                 <span class="font-bold">{{ cell.signal === 'up' ? '↑' : cell.signal === 'down' ? '↓' : '' }}</span>
