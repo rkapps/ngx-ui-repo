@@ -31,40 +31,46 @@ const signalRank = (signal: Signal | null | undefined) => (signal ? SIGNAL_ORDER
                     </div>
                 </div>
             }
-            <div class="flex min-w-0 flex-col gap-3 px-2 py-2 md:px-5 md:py-4">
+            <div class="flex min-w-0 flex-col gap-3 px-2 py-2 md:px-4 md:py-3">
                 @if (lead(); as card) {
                     @let rgb = styleFor(card.signal)?.rgb ?? neutralRgb;
                     <div class="min-w-0 rounded-xl"
-                         style="padding: 18px 22px"
+                         style="padding: 14px 18px"
                          [style.background-color]="'rgba(' + rgb + ', 0.07)'"
                          [style.border]="'1px solid rgba(' + rgb + ', 0.3)'">
-                        <span class="inline-block rounded px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wide"
-                              [style.color]="'rgb(' + rgb + ')'"
-                              [style.background-color]="'rgba(' + rgb + ', 0.15)'">
-                            {{ styleFor(card.signal) ? styleFor(card.signal)!.label + ' · TOP FINDING' : 'TOP FINDING' }}
-                        </span>
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wide"
+                                  [style.color]="'rgb(' + rgb + ')'"
+                                  [style.background-color]="'rgba(' + rgb + ', 0.15)'">
+                                {{ styleFor(card.signal) ? styleFor(card.signal)!.label + ' · TOP FINDING' : 'TOP FINDING' }}
+                            </span>
+                            @if (card.source) {
+                                <span class="min-w-0 text-right text-xs italic text-gray-500">{{ card.source }}</span>
+                            }
+                        </div>
                         <h4 class="mt-2 font-bold text-gray-900 leading-snug" style="font-size: 22px">{{ card.title }}</h4>
                         <p class="mt-2 text-gray-600 leading-relaxed" style="font-size: 15px" [innerHTML]="card.evidence | inlineMarkdown"></p>
-                        @if (card.source) {
-                            <p class="mt-2 text-xs italic text-gray-500">{{ card.source }}</p>
-                        }
                     </div>
                 }
                 @if (rest().length) {
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         @for (card of rest(); track $index) {
                             @let style = styleFor(card.signal);
-                            <div class="flex min-w-0 flex-col rounded-xl border border-gray-200 bg-white p-4">
-                                @if (style) {
-                                    <span class="self-start rounded px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wide"
-                                          [style.color]="'rgb(' + style.rgb + ')'"
-                                          [style.background-color]="'rgba(' + style.rgb + ', 0.15)'">{{ style.label }}</span>
+                            <div class="flex min-w-0 flex-col rounded-xl border border-gray-200 bg-white px-4 py-3">
+                                @if (style || card.source) {
+                                    <div class="mb-2 flex items-center justify-between gap-3">
+                                        @if (style) {
+                                            <span class="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wide"
+                                                  [style.color]="'rgb(' + style.rgb + ')'"
+                                                  [style.background-color]="'rgba(' + style.rgb + ', 0.15)'">{{ style.label }}</span>
+                                        }
+                                        @if (card.source) {
+                                            <span class="ml-auto min-w-0 text-right text-xs italic text-gray-500">{{ card.source }}</span>
+                                        }
+                                    </div>
                                 }
-                                <h4 class="font-semibold text-gray-900 leading-snug" [class.mt-2]="style" style="font-size: 16px">{{ card.title }}</h4>
+                                <h4 class="font-semibold text-gray-900 leading-snug" style="font-size: 16px">{{ card.title }}</h4>
                                 <p class="mt-1.5 text-gray-600 leading-relaxed" style="font-size: 14px" [innerHTML]="card.evidence | inlineMarkdown"></p>
-                                @if (card.source) {
-                                    <p class="mt-auto pt-2 text-xs italic text-gray-500">{{ card.source }}</p>
-                                }
                             </div>
                         }
                     </div>
