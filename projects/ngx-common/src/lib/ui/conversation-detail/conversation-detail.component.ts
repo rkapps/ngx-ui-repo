@@ -54,6 +54,7 @@ function readSplitPreference(): boolean | null {
             widthMode="full"
             [clearTrigger]="clearPromptTrigger()"
             [suggestedPrompts]="suggestedPrompts()"
+            [historyKey]="promptHistoryKey(conv)"
             [hasHistory]="chatMessages().length > 0"
             [restorePrompt]="restorePrompt()"
             [generating]="generating()"
@@ -171,6 +172,7 @@ function readSplitPreference(): boolean | null {
             [errorMessage]="streamError()"
             [clearTrigger]="clearPromptTrigger()"
             [suggestedPrompts]="suggestedPrompts()"
+            [promptHistoryKey]="promptHistoryKey(conv)"
             [restorePrompt]="restorePrompt()"
             [generating]="generating()"
             (send)="onSend($event)"
@@ -264,6 +266,11 @@ export class ConversationDetailComponent implements OnInit, OnDestroy {
   readonly showEditButton = input(false);
   /** The conversation as one white card (tile) on the page background, with its buttons in the page header; bindable from route data. */
   readonly tiled = input(false);
+
+  /** Each agent keeps its own "Last prompts"; plain chats (no agent) share one list. */
+  protected promptHistoryKey(conv: Conversation): string {
+    return conv.agent_id ? `agent:${conv.agent_id}` : 'chat';
+  }
   readonly alwaysMarkdown = input(false);
 
   private readonly route = inject(ActivatedRoute);

@@ -97,6 +97,7 @@ const presetOption = (p: PresetChoice): TwangDropdownOption => ({ value: p.id, l
             [errorMessage]="error()"
             [generating]="generating()"
             [clearTrigger]="clearTrigger()"
+            [promptHistoryKey]="'agent:' + agentId()"
             (send)="run($event)"
             (stop)="stop()"
           />

@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, ViewChild, computed, effect, input, output, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, computed, effect, input, linkedSignal, output, signal } from '@angular/core';
 import { LucideAngularModule } from 'lucide-angular';
 
 const SUGGESTED_COLLAPSED_KEY = 'ngx-chat-prompt.suggestedCollapsed';
@@ -28,9 +28,12 @@ function readActiveTab(): PromptTabId {
   return saved === 'last' || saved === 'suggested' ? saved : 'default';
 }
 
-function readLastPrompts(): string[] {
+/** Storage key for one history: per `historyKey` (e.g. an agent id), or the shared list when it's empty. */
+const lastPromptsKey = (historyKey: string) => (historyKey ? `${LAST_PROMPTS_KEY}.${historyKey}` : LAST_PROMPTS_KEY);
+
+function readLastPrompts(historyKey: string): string[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(LAST_PROMPTS_KEY) ?? '');
+    const parsed = JSON.parse(localStorage.getItem(lastPromptsKey(historyKey)) ?? '');
     // Trimmed on read too, so lists saved under an older, larger limit shrink straight away.
     return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === 'string').slice(0, LAST_PROMPTS_LIMIT) : [];
   } catch {
@@ -129,6 +132,11 @@ export class ChatPromptComponent implements OnDestroy {
   readonly clearTrigger = input<number>(0);
   readonly defaultPrompts = input<string[]>([]);
   readonly suggestedPrompts = input<string[]>([]);
+  /**
+   * Keeps a separate "Last prompts" list per key — pass the agent id so each agent has its own.
+   * Empty uses one list shared by every prompt bar without a key.
+   */
+  readonly historyKey = input('');
   /** Whether the conversation already has messages (restored or sent this session) — used to
    * auto-collapse the prompt chips on mobile once a conversation is underway, freeing up
    * vertical space above the keyboard. The tab icons themselves stay visible either way, so
@@ -166,7 +174,8 @@ export class ChatPromptComponent implements OnDestroy {
   protected readonly recording = signal(false);
   protected readonly suggestedCollapsed = signal(defaultSuggestedCollapsed());
   protected readonly activeTab = signal<PromptTabId>(readActiveTab());
-  protected readonly lastPrompts = signal<string[]>(readLastPrompts());
+  /** Reloads from storage whenever `historyKey` changes (e.g. opening another agent's conversation). */
+  protected readonly lastPrompts = linkedSignal(() => readLastPrompts(this.historyKey()));
   protected readonly isMobile = signal(typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches);
   // Set the moment the user submits (before any backend response) — combined with `hasHistory`
   // (which covers a conversation restored from a previous session) to auto-collapse on mobile.
@@ -201,7 +210,6 @@ export class ChatPromptComponent implements OnDestroy {
 
     effect(() => localStorage.setItem(SUGGESTED_COLLAPSED_KEY, String(this.suggestedCollapsed())));
     effect(() => localStorage.setItem(ACTIVE_TAB_KEY, this.activeTab()));
-    effect(() => localStorage.setItem(LAST_PROMPTS_KEY, JSON.stringify(this.lastPrompts())));
     effect(() => this.activeTabLabel.emit(this.activeTabLabelText()));
 
     // Auto-collapse (not hide — the tab icons stay tappable) once a conversation is underway on
@@ -291,7 +299,14 @@ export class ChatPromptComponent implements OnDestroy {
     const text = this.prompt().trim();
     if (!text) return;
     this.submitted.set(true);
-    this.lastPrompts.update(list => [text, ...list.filter(p => p !== text)].slice(0, LAST_PROMPTS_LIMIT));
+    const list = [text, ...this.lastPrompts().filter(p => p !== text)].slice(0, LAST_PROMPTS_LIMIT);
+    this.lastPrompts.set(list);
+    // Saved here, not in an effect, so a list can never be written under the next key after a switch.
+    try {
+      localStorage.setItem(lastPromptsKey(this.historyKey()), JSON.stringify(list));
+    } catch {
+      // Storage full or blocked: the list still works for this session.
+    }
     this.send.emit(text);
   }
 

@@ -28,6 +28,7 @@ import { ChatPromptComponent } from './chat-prompt.component';
         [clearTrigger]="clearTrigger()"
         [defaultPrompts]="defaultPrompts()"
         [suggestedPrompts]="suggestedPrompts()"
+        [historyKey]="promptHistoryKey()"
         [hasHistory]="hasHistory()"
         [restorePrompt]="restorePrompt()"
         [background]="promptBackground()"
@@ -50,6 +51,8 @@ export class ChatComponent {
   readonly clearTrigger = input<number>(0);
   readonly defaultPrompts = input<string[]>([]);
   readonly suggestedPrompts = input<string[]>([]);
+  /** Keeps a separate "Last prompts" list per key (e.g. the agent id); see `ngx-chat-prompt`'s `historyKey`. */
+  readonly promptHistoryKey = input('');
   readonly hasHistory = input(false);
   readonly restorePrompt = input('');
   /** Tailwind background class for the prompt bar's own container (e.g. `bg-gray-50`). */

@@ -31,11 +31,11 @@ const signalRank = (signal: Signal | null | undefined) => (signal ? SIGNAL_ORDER
                     </div>
                 </div>
             }
-            <div class="flex min-w-0 flex-col gap-4 px-2 py-2 md:px-6 md:py-5">
+            <div class="flex min-w-0 flex-col gap-3 px-2 py-2 md:px-5 md:py-4">
                 @if (lead(); as card) {
                     @let rgb = styleFor(card.signal)?.rgb ?? neutralRgb;
                     <div class="min-w-0 rounded-xl"
-                         style="padding: 24px 28px"
+                         style="padding: 18px 22px"
                          [style.background-color]="'rgba(' + rgb + ', 0.07)'"
                          [style.border]="'1px solid rgba(' + rgb + ', 0.3)'">
                         <span class="inline-block rounded px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wide"
@@ -46,15 +46,15 @@ const signalRank = (signal: Signal | null | undefined) => (signal ? SIGNAL_ORDER
                         <h4 class="mt-2 font-bold text-gray-900 leading-snug" style="font-size: 22px">{{ card.title }}</h4>
                         <p class="mt-2 text-gray-600 leading-relaxed" style="font-size: 15px" [innerHTML]="card.evidence | inlineMarkdown"></p>
                         @if (card.source) {
-                            <p class="mt-3 text-xs italic text-gray-500">{{ card.source }}</p>
+                            <p class="mt-2 text-xs italic text-gray-500">{{ card.source }}</p>
                         }
                     </div>
                 }
                 @if (rest().length) {
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         @for (card of rest(); track $index) {
                             @let style = styleFor(card.signal);
-                            <div class="flex min-w-0 flex-col rounded-xl border border-gray-200 bg-white p-5">
+                            <div class="flex min-w-0 flex-col rounded-xl border border-gray-200 bg-white p-4">
                                 @if (style) {
                                     <span class="self-start rounded px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-wide"
                                           [style.color]="'rgb(' + style.rgb + ')'"
@@ -63,7 +63,7 @@ const signalRank = (signal: Signal | null | undefined) => (signal ? SIGNAL_ORDER
                                 <h4 class="font-semibold text-gray-900 leading-snug" [class.mt-2]="style" style="font-size: 16px">{{ card.title }}</h4>
                                 <p class="mt-1.5 text-gray-600 leading-relaxed" style="font-size: 14px" [innerHTML]="card.evidence | inlineMarkdown"></p>
                                 @if (card.source) {
-                                    <p class="mt-auto pt-3 text-xs italic text-gray-500">{{ card.source }}</p>
+                                    <p class="mt-auto pt-2 text-xs italic text-gray-500">{{ card.source }}</p>
                                 }
                             </div>
                         }
