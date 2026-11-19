@@ -33,7 +33,7 @@ const presetOption = (p: PresetChoice): TwangDropdownOption => ({ value: p.id, l
 /**
  * Admin > Config > Agents > Test: chat with an agent — mostly its draft — without saving anything.
  * The right panel's Setup tab picks the agent (draft or live), the LLM override and, for pipelines,
- * draft or live for each sub-agent (all the way down nested pipelines); each run sends those as `POST /admin/agents/test` (drafts as
+ * draft or live for each sub-agent (all the way down nested pipelines; drafts by default); each run sends those as `POST /admin/agents/test` (drafts as
  * override configs, continuing from the previous response id). Nothing is saved on the server: the final chunk
  * carries the run's execution, kept with the conversation in the in-browser `AgentTestSessions`, and
  * View execution (header) opens the last run on the shared execution page.
@@ -253,13 +253,12 @@ export class AgentTestComponent {
     return list;
   }
 
-  /** Current pick: explicit choice, else the default — draft for the agent under test, live for sub-agents. */
+  /** Current pick: explicit choice, else the default — the draft wherever there is one (sub-agents too), else live. */
   protected choiceFor(id: string): Choice {
     const available = this.choicesFor(id);
     const picked = this.choices()[id];
     if (picked && available.includes(picked)) return picked;
-    const preferred: Choice = id === this.agentId() ? 'draft' : 'live';
-    return available.includes(preferred) ? preferred : (available[0] ?? 'live');
+    return available.includes('draft') ? 'draft' : (available[0] ?? 'live');
   }
 
   protected versionLabel(id: string, choice: Choice): string {

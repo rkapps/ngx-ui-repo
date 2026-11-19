@@ -509,20 +509,36 @@ const pipelineMode = (p: PipelineConfig | null | undefined): PipelineType => (p?
             <!-- Tools (standard and pipeline agents) -->
             @if (current() === 'sec-tools') {
             <section id="sec-tools" class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-white">
-              <h2 class="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 text-sm font-semibold text-primary-600">
+              <h2 class="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-sm font-semibold text-primary-600">
                 Tools
                 <span class="rounded-full bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700">{{ draft().tools.length + draft().mcp_tools.length }} selected</span>
+                <!-- Custom Tools | MCP Tools: which source the list shows -->
+                <div class="ml-2 flex rounded-md border border-border p-0.5 font-normal" role="tablist" aria-label="Tool source">
+                  @for (group of toolGroups(); track group.source) {
+                    <button
+                      type="button"
+                      role="tab"
+                      class="flex items-center gap-1.5 rounded px-3 py-1 text-xs font-medium transition-colors"
+                      [class]="toolTab() === group.source ? 'bg-primary-600 text-white' : 'text-text-muted hover:bg-surface-muted hover:text-text'"
+                      [attr.aria-selected]="toolTab() === group.source"
+                      (click)="selectToolTab(group.source)"
+                    >
+                      {{ group.label }} Tools
+                      <span class="tabular-nums" [class]="toolTab() === group.source ? 'text-white/80' : 'text-text-muted'">{{ group.selectedCount }}</span>
+                    </button>
+                  }
+                </div>
                 <div class="ml-auto w-56 font-normal">
                   <twang-input placeholder="Filter tools…" [ngModel]="toolFilter()" (ngModelChange)="toolFilter.set($event)" />
                 </div>
               </h2>
-              <div class="grid min-h-0 flex-1 md:grid-cols-3">
-                <!-- Checklist: names only, grouped by source -->
-                <ul class="min-h-0 overflow-y-auto border-border md:border-r">
-                  @for (group of toolGroups(); track group.source) {
+              <div class="grid min-h-0 flex-1 gap-3 p-3 md:grid-cols-3">
+                <!-- Checklist: names only, for the source picked above -->
+                <ul class="min-h-0 overflow-y-auto rounded-md border border-border">
+                  @if (activeToolGroup(); as group) {
                     <li class="sticky top-0 z-[1] flex items-center gap-2 border-b border-border bg-gray-50 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                      {{ group.label }}
-                      <span class="font-normal normal-case tracking-normal">{{ group.selectedCount }} / {{ group.rows.length }}</span>
+                      {{ group.label }} Tools
+                      <span class="font-normal normal-case tracking-normal">{{ group.selectedCount }} selected · {{ group.rows.length }} shown</span>
                     </li>
                     @if (group.error) {
                       <li class="px-4 py-2 text-sm text-red-600">{{ group.error }}</li>
@@ -552,13 +568,13 @@ const pipelineMode = (p: PipelineConfig | null | undefined): PipelineType => (p?
                   }
                 </ul>
 
-                <!-- Focused tool: description (top half) | parameters (bottom half) -->
-                <div class="flex min-h-0 flex-col md:col-span-2">
+                <!-- Focused tool: description (as tall as its text, up to a cap) above parameters (the rest) -->
+                <div class="flex min-h-0 flex-col overflow-hidden rounded-md border border-border md:col-span-2">
                   @if (focusedDef(); as def) {
-                    <div class="flex min-h-0 flex-1 flex-col gap-2 border-b border-border p-4 text-sm">
+                    <div class="flex max-h-[40%] shrink-0 flex-col gap-2 border-b border-border p-4 text-sm">
                       <span class="flex shrink-0 items-center gap-2 font-mono text-sm font-semibold">
                         {{ def.name }}
-                        <span class="rounded bg-surface-muted px-1.5 py-0.5 font-sans text-[10px] font-normal uppercase text-text-muted">{{ focusedSource() === 'mcp' ? 'MCP' : 'Registry' }}</span>
+                        <span class="rounded bg-surface-muted px-1.5 py-0.5 font-sans text-[10px] font-normal uppercase text-text-muted">{{ focusedSource() === 'mcp' ? 'MCP' : 'Custom' }}</span>
                       </span>
                       <p class="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap text-text-muted">{{ def.description || 'No description.' }}</p>
                     </div>
@@ -967,10 +983,12 @@ export class AgentEditorComponent {
   // ── Tools ──
   // Two sources: the tool registry (stored in `tools`) and MCP servers (stored in `mcp_tools`).
   private readonly toolSources = {
-    registry: { label: 'Registry', field: 'tools', defs: signal<ToolDefinition[]>([]), loaded: signal(false), error: signal<string | null>(null) },
+    registry: { label: 'Custom', field: 'tools', defs: signal<ToolDefinition[]>([]), loaded: signal(false), error: signal<string | null>(null) },
     mcp: { label: 'MCP', field: 'mcp_tools', defs: signal<ToolDefinition[]>([]), loaded: signal(false), error: signal<string | null>(null) },
   } as const;
   protected readonly toolFilter = signal('');
+  /** Which source the checklist shows: Custom Tools (the registry) or MCP Tools. */
+  protected readonly toolTab = signal<ToolSource>('registry');
   /** `source:name` of the tool whose description/schema shows on the right. */
   protected readonly focusedTool = signal<string | null>(null);
 
@@ -991,6 +1009,14 @@ export class AgentEditorComponent {
       return { source, label: src.label, rows, selectedCount: selected.size, loaded: src.loaded(), error: src.error() };
     });
   });
+
+  protected readonly activeToolGroup = computed(() => this.toolGroups().find(g => g.source === this.toolTab()) ?? null);
+
+  /** Switches the list's source; drops the focused tool if it belongs to the other one. */
+  protected selectToolTab(source: ToolSource): void {
+    this.toolTab.set(source);
+    if (this.focusedSource() !== source) this.focusedTool.set(null);
+  }
 
   protected readonly focusedSource = computed(() => (this.focusedTool()?.split(':')[0] ?? null) as ToolSource | null);
   protected readonly focusedDef = computed(() => {
