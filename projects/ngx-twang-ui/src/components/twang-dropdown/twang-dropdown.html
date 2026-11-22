@@ -5,6 +5,8 @@
       class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-muted"
     >{{ label() }}</label>
   }
+  <!-- Anchors the clear button to the trigger alone: against the root it would also span the label above and sit off-centre. -->
+  <div class="relative">
   <button
     #triggerBtn
     type="button"
@@ -32,6 +34,7 @@
       <lucide-icon name="x" [size]="14" />
     </button>
   }
+  </div>
 
   @if (open()) {
     <div
