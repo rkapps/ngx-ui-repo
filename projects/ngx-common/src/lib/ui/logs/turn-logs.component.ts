@@ -167,6 +167,8 @@ interface LoadState {
               <dd class="text-right tabular-nums">{{ money(t.cached_read_tokens_cost) }}</dd>
               <dt class="text-xs text-text-muted">Cache write</dt>
               <dd class="text-right tabular-nums">{{ money(t.cached_write_tokens_cost) }}</dd>
+              <dt class="text-xs text-text-muted">Reasoning</dt>
+              <dd class="text-right tabular-nums">{{ money(t.reasoning_cost ?? 0) }}</dd>
               <dt class="text-xs text-text-muted">Output</dt>
               <dd class="text-right tabular-nums">{{ money(t.output_tokens_cost) }}</dd>
               <dt class="border-t border-border pt-2 text-xs font-semibold">Total</dt>

@@ -30,6 +30,9 @@ type Choice = TestVersionChoice;
 const presetOption = (p: PresetChoice): TwangDropdownOption => ({ value: p.id, label: p.summary ? `${p.id} — ${p.summary}` : p.id });
 
 
+/** One row of the sub-agent tree; `parent` is null for the pipeline's own (top-level) sub-agents. */
+interface SubAgentNode { id: string; depth: number; role?: 'delivery' | 'synthesizer'; parent: string | null; hasChildren: boolean; }
+
 /**
  * Admin > Config > Agents > Test: chat with an agent — mostly its draft — without saving anything.
  * The right panel's Setup tab picks the agent (draft or live), the LLM override and, for pipelines,
@@ -145,14 +148,40 @@ const presetOption = (p: PresetChoice): TwangDropdownOption => ({ value: p.id, l
 
             <!-- 3. Sub-agents (pipelines) -->
             @if (subAgentIds().length) {
-              <section class="flex flex-col gap-2 border-t border-border pt-4">
-                <span class="text-xs font-semibold uppercase tracking-wider text-text-muted">Sub-agents</span>
-                @for (node of subAgentTree(); track node.id) {
+              <section class="flex flex-col gap-1 border-t border-border pt-4">
+                <div class="mb-1 flex items-center gap-2">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-text-muted">Sub-agents</span>
+                  <span class="text-xs text-text-muted">{{ subAgentIds().length }}</span>
+                  @if (expandableIds().length) {
+                    <button
+                      type="button"
+                      class="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-primary-600 hover:bg-surface-muted"
+                      (click)="toggleAllSubAgents()"
+                    >
+                      <lucide-icon [name]="allExpanded() ? 'chevrons-down-up' : 'chevrons-up-down'" [size]="14" />
+                      {{ allExpanded() ? 'Collapse all' : 'Expand all' }}
+                    </button>
+                  }
+                </div>
+                @for (node of visibleSubAgents(); track node.id) {
                   @let id = node.id;
-                  <div class="flex items-center gap-2 rounded-md border border-border px-3 py-2" [style.margin-left.rem]="node.depth">
+                  <div class="flex items-center gap-1.5 rounded-md border border-border py-1 pl-1 pr-2" [style.margin-left.rem]="node.depth * 0.75">
+                    @if (node.hasChildren) {
+                      <button
+                        type="button"
+                        class="flex h-5 w-5 shrink-0 items-center justify-center rounded text-text-muted hover:bg-surface-muted hover:text-text"
+                        [attr.aria-expanded]="expanded().has(id)"
+                        [attr.aria-label]="(expanded().has(id) ? 'Collapse ' : 'Expand ') + id"
+                        (click)="toggleSubAgent(id)"
+                      >
+                        <lucide-icon name="chevron-right" [size]="14" class="transition-transform" [class.rotate-90]="expanded().has(id)" />
+                      </button>
+                    } @else {
+                      <span class="w-5 shrink-0"></span>
+                    }
                     <div class="min-w-0 flex-1">
-                      <div class="truncate">{{ agentById(id)?.config?.name || id }}</div>
-                      <div class="truncate font-mono text-[11px] text-text-muted">{{ id }}</div>
+                      <div class="truncate leading-tight">{{ agentById(id)?.config?.name || id }}</div>
+                      <div class="truncate font-mono text-[11px] leading-tight text-text-muted">{{ id }}</div>
                     </div>
                     @if (node.role) {
                       <span class="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-[10px] uppercase text-text-muted">{{ node.role }}</span>
@@ -287,7 +316,7 @@ export class AgentTestComponent {
     this.choices();
     const root = this.agentId();
     const seen = new Set([root]);
-    const out: { id: string; depth: number; role?: 'delivery' | 'synthesizer' }[] = [];
+    const out: SubAgentNode[] = [];
     const visit = (id: string, depth: number) => {
       const p = this.configFor(id);
       const pipeline = p?.execution === 'pipeline' ? p.pipeline : null;
@@ -301,13 +330,47 @@ export class AgentTestComponent {
       for (const child of children) {
         if (seen.has(child.id)) continue;
         seen.add(child.id);
-        out.push({ ...child, depth });
+        const node: SubAgentNode = { ...child, depth, parent: id === root ? null : id, hasChildren: false };
+        out.push(node);
+        const before = out.length;
         visit(child.id, depth + 1);
+        node.hasChildren = out.length > before;
       }
     };
     visit(root, 0);
     return out;
   });
+
+  /** Sub-agents whose children are showing; empty at first, so only the top level shows. */
+  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
+  /** Sub-agents that have children of their own (the ones with a chevron). */
+  protected readonly expandableIds = computed(() => this.subAgentTree().filter(n => n.hasChildren).map(n => n.id));
+  protected readonly allExpanded = computed(() => {
+    const open = this.expanded();
+    return this.expandableIds().every(id => open.has(id));
+  });
+  /** The tree as shown: top-level sub-agents, plus the children of every expanded agent whose own parents are expanded. */
+  protected readonly visibleSubAgents = computed(() => {
+    const open = this.expanded();
+    const shown = new Set<string>();
+    return this.subAgentTree().filter(n => {
+      const visible = n.parent === null || (shown.has(n.parent) && open.has(n.parent));
+      if (visible) shown.add(n.id);
+      return visible;
+    });
+  });
+
+  protected toggleSubAgent(id: string): void {
+    this.expanded.update(open => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  protected toggleAllSubAgents(): void {
+    this.expanded.set(this.allExpanded() ? new Set() : new Set(this.expandableIds()));
+  }
   protected readonly subAgentIds = computed(() => this.subAgentTree().map(n => n.id));
 
   protected readonly draftSubCount = computed(() => this.subAgentIds().filter(id => this.choiceFor(id) === 'draft').length);

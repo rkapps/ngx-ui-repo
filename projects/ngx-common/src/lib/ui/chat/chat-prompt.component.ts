@@ -31,11 +31,20 @@ function readActiveTab(): PromptTabId {
 /** Storage key for one history: per `historyKey` (e.g. an agent id), or the shared list when it's empty. */
 const lastPromptsKey = (historyKey: string) => (historyKey ? `${LAST_PROMPTS_KEY}.${historyKey}` : LAST_PROMPTS_KEY);
 
+/** Prompts that differ only in surrounding whitespace or letter case count as the same one. */
+const samePromptKey = (prompt: string) => prompt.trim().toLowerCase();
+
 function readLastPrompts(historyKey: string): string[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(lastPromptsKey(historyKey)) ?? '');
     // Trimmed on read too, so lists saved under an older, larger limit shrink straight away.
-    return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === 'string').slice(0, LAST_PROMPTS_LIMIT) : [];
+    if (!Array.isArray(parsed)) return [];
+    // Also merges duplicates saved before matching ignored case and spaces (the newest copy wins).
+    const seen = new Set<string>();
+    return parsed
+      .filter((p): p is string => typeof p === 'string')
+      .filter(p => !seen.has(samePromptKey(p)) && !!seen.add(samePromptKey(p)))
+      .slice(0, LAST_PROMPTS_LIMIT);
   } catch {
     return [];
   }
@@ -299,7 +308,9 @@ export class ChatPromptComponent implements OnDestroy {
     const text = this.prompt().trim();
     if (!text) return;
     this.submitted.set(true);
-    const list = [text, ...this.lastPrompts().filter(p => p !== text)].slice(0, LAST_PROMPTS_LIMIT);
+    // The same prompt again (ignoring surrounding spaces and case) moves to the top instead of repeating.
+    const key = samePromptKey(text);
+    const list = [text, ...this.lastPrompts().filter(p => samePromptKey(p) !== key)].slice(0, LAST_PROMPTS_LIMIT);
     this.lastPrompts.set(list);
     // Saved here, not in an effect, so a list can never be written under the next key after a switch.
     try {

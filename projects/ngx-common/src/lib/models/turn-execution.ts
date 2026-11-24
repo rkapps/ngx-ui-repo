@@ -22,9 +22,9 @@ export const USAGE_FIELDS: { key: keyof TokenUsage; label: string }[] = [
   { key: 'input_tokens', label: 'Input' },
   { key: 'cached_read_tokens', label: 'Cache read' },
   { key: 'cached_write_tokens', label: 'Cache write' },
-  { key: 'output_tokens', label: 'Output' },
   { key: 'reasoning_tokens', label: 'Reasoning' },
   { key: 'tool_use_tokens', label: 'Tool use' },
+  { key: 'output_tokens', label: 'Output' },
   { key: 'total_tokens', label: 'Total' },
 ];
 

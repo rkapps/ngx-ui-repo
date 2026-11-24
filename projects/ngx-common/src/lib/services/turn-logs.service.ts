@@ -22,6 +22,8 @@ export interface TurnLog {
   cached_read_tokens_cost: number;
   cached_write_tokens_cost: number;
   output_tokens_cost: number;
+  /** Cost of reasoning tokens; missing on older backends. */
+  reasoning_cost?: number;
   total_tokens_cost: number;
   /** Token counts; null on turns stored before usage was recorded. */
   usage?: TokenUsage | null;

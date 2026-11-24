@@ -3,7 +3,7 @@ import { Component, computed, DestroyRef, effect, inject, linkedSignal, signal }
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
-import { TwangTreeTableComponent, type TwangTreeTableColumn } from 'ngx-twang-ui';
+import { TwangButtonComponent, TwangTreeTableComponent, type TwangTreeTableColumn } from 'ngx-twang-ui';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import type { LlmParameters } from '../../services/admin-config.service';
 import { USAGE_FIELDS, buildTurnTree, deliveryLabel, formatLooseJson, parseJsonContent, iterationUsage, type ExecNode, execNodePath, type ExecRow, findExecNode, rowOf, type TokenUsage } from '../../models/turn-execution';
@@ -71,7 +71,7 @@ const seconds = (ms: number | null | undefined) => (ms == null ? '—' : (ms / 1
   standalone: true,
   // Fill the page body (a flex column) so the layout can stretch to the remaining height.
   host: { class: 'flex min-h-0 flex-1 flex-col' },
-  imports: [DecimalPipe, JsonViewComponent, LucideAngularModule, NgTemplateOutlet, ThreePanelLayoutComponent, TwangTreeTableComponent],
+  imports: [DecimalPipe, JsonViewComponent, LucideAngularModule, NgTemplateOutlet, ThreePanelLayoutComponent, TwangButtonComponent, TwangTreeTableComponent],
   template: `
     @if (load().loading) {
       <div class="flex min-h-[50vh] flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-white p-8 text-sm text-text-muted">
@@ -283,16 +283,27 @@ const seconds = (ms: number | null | undefined) => (ms == null ? '—' : (ms / 1
                     <!-- Request stays short unless Content is collapsed; collapsing either gives the other the room. -->
                     @if (l.request_tail?.length) {
                       <section class="flex flex-col gap-2" [class.min-h-0]="secondCollapsed() && !firstCollapsed()" [class.flex-1]="secondCollapsed() && !firstCollapsed()">
-                        <button
-                          type="button"
-                          class="flex items-center gap-1 self-start text-xs font-semibold uppercase tracking-wider text-primary-600 hover:text-primary-700"
-                          [attr.aria-expanded]="!firstCollapsed()"
-                          title="The last messages sent on this call, truncated. Full tool I/O is on the tool rows."
-                          (click)="firstCollapsed.set(!firstCollapsed())"
-                        >
-                          <lucide-icon name="chevron-right" [size]="14" class="transition-transform" [class.rotate-90]="!firstCollapsed()" />
-                          Request · last {{ l.request_tail!.length }}
-                        </button>
+                        <div class="flex items-center gap-2">
+                          <button
+                            type="button"
+                            class="flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-primary-600 hover:text-primary-700"
+                            [attr.aria-expanded]="!firstCollapsed()"
+                            title="The last messages sent on this call, truncated. Full tool I/O is on the tool rows."
+                            (click)="firstCollapsed.set(!firstCollapsed())"
+                          >
+                            <lucide-icon name="chevron-right" [size]="14" class="transition-transform" [class.rotate-90]="!firstCollapsed()" />
+                            Request · last {{ l.request_tail!.length }}
+                          </button>
+                          <twang-button
+                            class="ml-auto"
+                            variant="default"
+                            size="xs"
+                            [icon]="requestCopied() ? 'check' : 'copy'"
+                            ariaLabel="Copy request"
+                            title="Copy request"
+                            (buttonClick)="copyRequest(l.request_tail!)"
+                          />
+                        </div>
                         @if (!firstCollapsed()) {
                           <ol class="flex flex-col gap-2 overflow-auto" [class]="secondCollapsed() ? 'min-h-0 flex-1' : 'max-h-64'">
                             @for (m of l.request_tail; track $index) {
@@ -564,6 +575,20 @@ export class TurnExecutionComponent {
     const json = parseJsonContent(text);
     if (json !== undefined) return JSON.stringify(json, null, 2);
     return formatLooseJson(text) ?? text;
+  }
+
+  protected readonly requestCopied = signal(false);
+
+  /** Copies the request tail as shown: each message under its role label, separated by blank lines. */
+  protected copyRequest(messages: { role: string; text: string }[]): void {
+    const text = messages.map(m => `${this.roleLabel(m.role)}:\n${this.formatMessage(m.text)}`).join('\n\n');
+    navigator.clipboard?.writeText(text).then(
+      () => {
+        this.requestCopied.set(true);
+        setTimeout(() => this.requestCopied.set(false), 1500);
+      },
+      () => {},
+    );
   }
 
   /** Request-tail role chips: who sent each message. */
