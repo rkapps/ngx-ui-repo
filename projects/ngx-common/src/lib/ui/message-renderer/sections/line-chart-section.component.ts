@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { LineChartItem, LineChartSection } from '../message-renderer.types';
 
 const FORMAT_UNITS: Record<string, string> = { currency: '$', percent: '%', percent_change: '%', multiple: 'x' };
@@ -29,7 +29,7 @@ const FORMAT_UNITS: Record<string, string> = { currency: '$', percent: '%', perc
                         </div>
                     }
 
-                    <div class="overflow-x-auto -mx-2 md:-mx-6 px-2 md:px-6">
+                    <div #scroller class="overflow-x-auto -mx-2 md:-mx-6 px-2 md:px-6">
                         <div class="flex items-start gap-2" style="min-width: max-content;">
 
                             <!-- Y-axis -->
@@ -112,7 +112,30 @@ export class LineChartSectionComponent {
 
     readonly CHART_HEIGHT_PX = 220;
     private readonly PAD_X = 10;
-    private readonly POINT_GAP_PX = 70;
+    /** Narrowest spacing between points before the chart scrolls instead of shrinking. */
+    private readonly MIN_POINT_GAP_PX = 40;
+    /** Y-axis column (36px) plus the flex gap (8px) beside the plot. */
+    private readonly Y_AXIS_PX = 44;
+
+    private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+    /** Content width of the scroll area; 0 until measured. */
+    private readonly availableWidth = signal(0);
+
+    constructor() {
+        const destroyRef = inject(DestroyRef);
+        afterNextRender(() => {
+            const el = this.scroller()?.nativeElement;
+            if (!el || typeof ResizeObserver === 'undefined') return;
+            const measure = () => {
+                const style = getComputedStyle(el);
+                this.availableWidth.set(el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+            };
+            const observer = new ResizeObserver(measure);
+            observer.observe(el);
+            measure();
+            destroyRef.onDestroy(() => observer.disconnect());
+        });
+    }
     private readonly END_LABEL_PX = 40;
 
     // Normalize the LLM's {label,value}[] format into the renderer's number[] + groups format.
@@ -178,10 +201,12 @@ export class LineChartSectionComponent {
     });
     private displayRange = computed(() => this.displayMax() - this.displayMin());
 
+    /** Fills the column; scrolls only when the points would be closer than MIN_POINT_GAP_PX. */
     chartWidth = computed(() => {
         const n = (this.normalizedSection().groups ?? []).length;
-        const base = n <= 1 ? this.PAD_X * 2 : (n - 1) * this.POINT_GAP_PX + this.PAD_X * 2;
-        return Math.max(240, base) + this.END_LABEL_PX;
+        const base = n <= 1 ? this.PAD_X * 2 : (n - 1) * this.MIN_POINT_GAP_PX + this.PAD_X * 2;
+        const minimum = Math.max(240, base) + this.END_LABEL_PX;
+        return Math.max(minimum, Math.floor(this.availableWidth() - this.Y_AXIS_PX));
     });
 
     xPositions = computed(() => {

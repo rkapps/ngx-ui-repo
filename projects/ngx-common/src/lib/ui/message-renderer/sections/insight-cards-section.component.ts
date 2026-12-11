@@ -10,9 +10,6 @@ const INSIGHT_STYLES: Partial<Record<Signal, { label: string; rgb: string }>> = 
 };
 /** The lead panel's tint when the top insight has no signal. */
 const NEUTRAL_RGB = '107, 114, 128';
-/** Display order by signal: positive, watch, risk, then insights without a signal. */
-const SIGNAL_ORDER: Partial<Record<Signal, number>> = { up: 0, neutral: 1, down: 2 };
-const signalRank = (signal: Signal | null | undefined) => (signal ? SIGNAL_ORDER[signal] ?? 3 : 3);
 
 /**
  * Key insights, layout B: the first insight as a full-width lead panel tinted by its signal,
@@ -83,10 +80,8 @@ export class InsightCardsSectionComponent {
     section = input.required<InsightCardsSection>();
 
     protected readonly neutralRgb = NEUTRAL_RGB;
-    /** Positive first, then watch, then risk; unsignalled last. Stable, so each group keeps the report's order. */
-    private readonly cards = computed<InsightCard[]>(() =>
-        [...(this.section().data ?? [])].sort((a, b) => signalRank(a.signal) - signalRank(b.signal)),
-    );
+    /** In the order the agent sent them: the agent ranks its own findings. */
+    private readonly cards = computed<InsightCard[]>(() => this.section().data ?? []);
     protected readonly lead = computed(() => this.cards()[0] ?? null);
     protected readonly rest = computed(() => this.cards().slice(1));
 

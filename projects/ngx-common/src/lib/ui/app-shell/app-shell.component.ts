@@ -132,7 +132,7 @@ export class AppShellComponent {
    * Tailwind width classes for the expanded desktop sidebar (the mobile drawer is fixed). Give
    * complete class strings, e.g. `'w-60 xl:w-64'`, so the app's Tailwind build picks them up.
    */
-  readonly sidebarWidth = input('w-72 xl:w-80 3xl:w-96');
+  readonly sidebarWidth = input('w-64 xl:w-72 3xl:w-80');
   /** Tailwind width classes for the icon-only (collapsed) desktop sidebar. */
   readonly collapsedSidebarWidth = input('w-16');
 
