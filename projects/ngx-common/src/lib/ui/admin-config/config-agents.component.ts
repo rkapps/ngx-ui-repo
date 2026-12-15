@@ -178,15 +178,6 @@ const STATUS_ORDER: Record<AgentConfigResponse['status'], number> = { live: 0, l
            inside. Its text is absolutely positioned so a long prompt can't grow the panel. -->
       <div right class="flex min-h-0 flex-1 flex-col gap-4 p-4 text-sm">
         @if (selected(); as a) {
-          <section class="flex shrink-0 flex-col gap-2 border-b border-border pb-4">
-            <span class="text-xs font-semibold uppercase tracking-wider text-primary-600">Description</span>
-            @if (a.description) {
-              <p>{{ a.description }}</p>
-            } @else {
-              <p class="text-text-muted">None.</p>
-            }
-          </section>
-
           <dl class="grid shrink-0 grid-cols-[auto_1fr] gap-x-4 gap-y-2">
             <dt class="text-xs text-text-muted">ID</dt>
             <dd class="break-all font-mono text-xs">{{ a.id }}</dd>
