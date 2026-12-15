@@ -68,12 +68,13 @@ import { MarkdownPipe } from '../chat/markdown.pipe';
 
       @if (selectedAgent(); as agent) {
         <div class="flex-1 min-h-0 overflow-y-auto">
-          <div class="flex flex-col gap-6 px-2 py-2 md:px-8 md:py-4">
+          <div class="flex min-h-full flex-col gap-6 px-2 py-2 md:px-8 md:py-4">
 
             <!-- Conversation section -->
-            <div class="border-b border-gray-400 pb-4">
-              <div class="flex flex-col gap-4">
+            <div class="flex flex-1 flex-col border-b border-gray-400 pb-4">
+              <div class="flex flex-1 flex-col gap-4">
                 <app-conversation-form
+                  class="flex-1"
                   [showAllFields]="showAllFields()"
                   [providers]="providers()"
                   [loadingProviders]="loadingProviders()"
@@ -86,11 +87,14 @@ import { MarkdownPipe } from '../chat/markdown.pipe';
                   [(selectedModel)]="selectedModel"
                 >
                   <!-- Agent details -->
-                  <div form-header class="flex items-start gap-3 rounded-xl border border-gray-200 bg-gray-100 px-5 py-4">
+                  <div form-header class="flex min-h-48 flex-1 items-stretch gap-3 rounded-xl border border-gray-200 bg-gray-100 px-5 py-4">
                     <lucide-icon name="bot" [size]="20" class="mt-0.5 shrink-0 text-primary-600" />
-                    <div class="min-w-0">
+                    <div class="flex min-w-0 flex-1 flex-col">
                       <p class="text-sm font-semibold text-gray-800">{{ agent.name }}</p>
-                      <div class="prose prose-sm max-w-none mt-0.5 text-gray-700" [innerHTML]="agent.description | markdown"></div>
+                      <!-- Fills the card; scrolls inside (absolute so long text doesn't grow the row). -->
+                      <div class="relative mt-0.5 min-h-32 flex-1">
+                        <div class="prose prose-sm absolute inset-0 max-w-none overflow-y-auto pr-2 text-gray-700" [innerHTML]="agent.description | markdown"></div>
+                      </div>
                     </div>
                   </div>
                 </app-conversation-form>

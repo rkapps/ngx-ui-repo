@@ -13,7 +13,7 @@ import type { ConversationStrategy, HistoryMode } from '../../services/conversat
   imports: [FormsModule, LucideAngularModule, TwangInputComponent, TwangDropdownComponent],
   template: `
     @if (showAllFields()) {
-      <div class="grid gap-12" style="grid-template-columns: 3fr 1fr">
+      <div class="grid flex-1 gap-12" style="grid-template-columns: 3fr 1fr">
         <!-- Left: Title + header content + System Prompt -->
         <div class="flex flex-col gap-4">
           <div class="flex flex-col gap-1.5">
