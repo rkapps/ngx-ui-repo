@@ -505,8 +505,9 @@ const pipelineMode = (p: PipelineConfig | null | undefined): PipelineType => (p?
                 </div>
               </section>
             }
-          } @else {
-            <!-- Tools (standard and pipeline agents) -->
+          }
+          <!-- Tools: standard and pipeline agents, and dynamic pipelines (the orchestrator's own tools) -->
+          @if (hasTools()) {
             @if (current() === 'sec-tools') {
             <section id="sec-tools" class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-white">
               <h2 class="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-sm font-semibold text-primary-600">
@@ -893,6 +894,8 @@ export class AgentEditorComponent {
 
   protected readonly isPipeline = computed(() => this.draft().execution === 'pipeline');
   /** Synthesizer and delivery agents only apply to standalone pipelines. */
+  /** Tools apply to every agent except a deterministic pipeline (a dynamic pipeline's orchestrator can use them). */
+  protected readonly hasTools = computed(() => !this.isPipeline() || this.mode() === 'dynamic');
   protected readonly hasOutputAgents = computed(() => this.isPipeline() && this.draft().standalone);
 
   /** The delivery / stage / available / synthesizer list the agents column edits; null picks the default. */
@@ -1116,9 +1119,8 @@ export class AgentEditorComponent {
   protected readonly nav = computed<NavItem[]>(() => [
     { id: 'sec-general', label: 'General', depth: 0 },
     { id: 'sec-prompt', label: 'System prompt', depth: 0 },
-    this.isPipeline()
-      ? { id: 'sec-pipeline', label: `Pipeline · ${this.mode() === 'deterministic' ? 'Deterministic' : 'Dynamic'}`, depth: 0 }
-      : { id: 'sec-tools', label: 'Tools', depth: 0 },
+    ...(this.isPipeline() ? [{ id: 'sec-pipeline', label: `Pipeline · ${this.mode() === 'deterministic' ? 'Deterministic' : 'Dynamic'}`, depth: 0 as const }] : []),
+    ...(this.hasTools() ? [{ id: 'sec-tools', label: 'Tools', depth: 0 as const }] : []),
     { id: 'sec-response', label: 'Response format', depth: 0 },
   ]);
 
