@@ -272,8 +272,19 @@ const pipelineMode = (p: PipelineConfig | null | undefined): PipelineType => (p?
                         <input type="checkbox" class="accent-primary-600" [checked]="draft().enabled" (change)="patch({ enabled: !draft().enabled })" />
                         Enabled
                       </label>
-                      <label class="flex cursor-pointer items-center gap-2 text-sm" title="Appears in the public catalog and can be started directly">
-                        <input type="checkbox" class="accent-primary-600" [checked]="draft().standalone" (change)="patch({ standalone: !draft().standalone })" />
+                      @let pipelineAgent = draft().execution === 'pipeline_agent';
+                      <label
+                        class="flex items-center gap-2 text-sm"
+                        [class]="pipelineAgent ? 'cursor-not-allowed text-text-muted' : 'cursor-pointer'"
+                        [title]="pipelineAgent ? 'Pipeline agents only run inside a pipeline, so they cannot be standalone' : 'Appears in the public catalog and can be started directly'"
+                      >
+                        <input
+                          type="checkbox"
+                          class="accent-primary-600"
+                          [checked]="draft().standalone && !pipelineAgent"
+                          [disabled]="pipelineAgent"
+                          (change)="patch({ standalone: !draft().standalone })"
+                        />
                         Standalone (public)
                       </label>
                     </div>
@@ -1407,6 +1418,8 @@ export class AgentEditorComponent {
     this.mutate(d => ({
       ...d,
       execution,
+      // Pipeline agents only run inside a pipeline, never on their own.
+      standalone: execution === 'pipeline_agent' ? false : d.standalone,
       pipeline: execution === 'pipeline' ? (d.pipeline ?? blankPipeline()) : null,
     }));
   }
@@ -1419,7 +1432,7 @@ export class AgentEditorComponent {
   }
 
   protected save(): void {
-    const config = this.withoutOutputAgents(this.draft());
+    const config = this.forSave(this.draft());
     this.saving.set(true);
     this.saveError.set(null);
     const done = () => this.saving.set(false);
@@ -1464,8 +1477,10 @@ export class AgentEditorComponent {
       });
   }
 
-  /** Synthesizer and delivery agents are dropped unless the agent is a standalone pipeline. */
-  private withoutOutputAgents(config: AgentConfig): AgentConfig {
+  /** The config as saved: synthesizer and delivery dropped unless a standalone pipeline; pipeline agents never standalone. */
+  private forSave(config: AgentConfig): AgentConfig {
+    // A pipeline agent is never standalone; clears the flag on older configs saved with it on.
+    if (config.execution === 'pipeline_agent' && config.standalone) config = { ...config, standalone: false };
     if (config.execution === 'pipeline' && config.standalone) return config;
     const { delivery: _d, ...rest } = config;
     if (!config.pipeline) return rest;

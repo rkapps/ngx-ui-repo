@@ -38,9 +38,14 @@ function llmLabel(c: LlmConfig | null | undefined): string {
 interface AgentFilters {
   origin: Origin | '';
   execution: ExecutionType | '';
+  /** Standalone (public): 'yes', 'no', or '' for all. */
+  standalone: StandaloneFilter;
 }
 
-const NO_FILTERS: AgentFilters = { origin: '', execution: '' };
+type StandaloneFilter = 'yes' | 'no' | '';
+
+/** Starting filters: public (standalone) agents only. */
+const DEFAULT_FILTERS: AgentFilters = { origin: '', execution: '', standalone: 'yes' };
 
 /** Saved filters for a scope's Agents table (admin and platform keep their own). */
 const filtersKey = (scope: ConfigScope) => `${scope}.config.agents.filters`;
@@ -51,9 +56,10 @@ function loadFilters(scope: ConfigScope): AgentFilters {
     return {
       origin: saved?.origin && saved.origin in ORIGIN_LABELS ? saved.origin : '',
       execution: saved?.execution && saved.execution in EXECUTION_TYPE_LABELS ? saved.execution : '',
+      standalone: saved?.standalone === 'yes' || saved?.standalone === 'no' || saved?.standalone === '' ? saved.standalone : DEFAULT_FILTERS.standalone,
     };
   } catch {
-    return { ...NO_FILTERS }; // storage unavailable or bad JSON — start unfiltered
+    return { ...DEFAULT_FILTERS }; // storage unavailable or bad JSON — start from the defaults
   }
 }
 
@@ -95,6 +101,9 @@ const STATUS_ORDER: Record<AgentConfigResponse['status'], number> = { live: 0, l
           </div>
           <div class="w-48">
             <twang-dropdown label="Execution" [options]="executionOptions" [value]="filters().execution" (valueChange)="setFilter({ execution: $any($event) })" />
+          </div>
+          <div class="w-44">
+            <twang-dropdown label="Standalone (public)" [options]="standaloneOptions" [value]="filters().standalone" (valueChange)="setFilter({ standalone: $any($event) })" />
           </div>
         </div>
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-white">
@@ -289,12 +298,17 @@ export class ConfigAgentsComponent {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 
-  /** Origin / Execution filters, saved per scope in localStorage. */
+  /** Origin / Execution / Standalone filters, saved per scope in localStorage. */
   protected readonly filters = signal<AgentFilters>(loadFilters(this.scope));
-  protected readonly filtered = computed(() => !!(this.filters().origin || this.filters().execution));
+  protected readonly filtered = computed(() => !!(this.filters().origin || this.filters().execution || this.filters().standalone));
   protected readonly visibleAgents = computed(() => {
-    const { origin, execution } = this.filters();
-    return this.agents().filter(a => (!origin || a.origin === origin) && (!execution || a.execution === execution));
+    const { origin, execution, standalone } = this.filters();
+    return this.agents().filter(
+      a =>
+        (!origin || a.origin === origin) &&
+        (!execution || a.execution === execution) &&
+        (!standalone || a.standalone === (standalone === 'yes')),
+    );
   });
   protected readonly originOptions: TwangDropdownOption[] = [
     { value: '', label: 'All origins' },
@@ -303,6 +317,12 @@ export class ConfigAgentsComponent {
   protected readonly executionOptions: TwangDropdownOption[] = [
     { value: '', label: 'All execution types' },
     ...(Object.keys(EXECUTION_TYPE_LABELS) as ExecutionType[]).map(e => ({ value: e, label: EXECUTION_TYPE_LABELS[e] })),
+  ];
+
+  protected readonly standaloneOptions: TwangDropdownOption[] = [
+    { value: '', label: 'All' },
+    { value: 'yes', label: 'Yes' },
+    { value: 'no', label: 'No' },
   ];
 
   protected setFilter(change: Partial<AgentFilters>): void {

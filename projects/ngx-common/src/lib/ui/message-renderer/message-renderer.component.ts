@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, signal } from '@angular/core';
 import { JsonPipe } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { formatLooseJson, parseJsonContent } from '../../models/turn-execution';
@@ -28,6 +28,15 @@ const sizeOf = (s: Section): SectionSize | null => {
 };
 
 type SectionRow = { sections: Section[]; paired: boolean };
+
+/** Gap between a paired row's columns (`gap-4`). */
+const ROW_GAP_PX = 16;
+/** Estimated room a table needs: its label column, then each value column, plus the card's padding. */
+const TABLE_LABEL_COL_PX = 200;
+const TABLE_VALUE_COL_PX = 110;
+const TABLE_CHROME_PX = 48;
+/** The width a table needs to show every column without scrolling (estimate). */
+const tableMinWidth = (headers: number) => TABLE_CHROME_PX + TABLE_LABEL_COL_PX + Math.max(0, headers - 1) * TABLE_VALUE_COL_PX;
 
 const nonEmpty = (list: unknown[] | null | undefined) => !!list?.length;
 
@@ -70,8 +79,24 @@ function hasContent(s: Section): boolean {
         TargetsSectionComponent,
     ],
     templateUrl: './message-renderer.component.html',
+    host: { class: 'block' },
 })
 export class MessageRendererComponent {
+    /** The renderer's own width (not the window's): side panels take part of the screen. 0 until measured. */
+    private readonly width = signal(0);
+
+    constructor() {
+        const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+        const destroyRef = inject(DestroyRef);
+        afterNextRender(() => {
+            if (typeof ResizeObserver === 'undefined') return;
+            const observer = new ResizeObserver(() => this.width.set(host.clientWidth));
+            observer.observe(host);
+            this.width.set(host.clientWidth);
+            destroyRef.onDestroy(() => observer.disconnect());
+        });
+    }
+
     content = input.required<string>();
 
     /** JSON without sections (e.g. a data agent's output), pretty-printed — best-effort indentation if it doesn't parse (truncated/streaming). */
@@ -142,8 +167,8 @@ export class MessageRendererComponent {
             const cols = this.priceTargetsCols(targetsIdx, row.sections.length);
             if (cols) return `grid grid-cols-1 ${cols} gap-4 items-start`;
         }
-        const cols = row.sections.length >= 3 ? '2xl:grid-cols-2 4xl:grid-cols-3' : '2xl:grid-cols-2';
-        return `grid grid-cols-1 ${cols} gap-4 items-start`;
+        // At most two columns: tables and charts are too dense to read three across.
+        return 'grid grid-cols-1 2xl:grid-cols-2 gap-4 items-start';
     }
 
     // Enumerate complete class strings (rather than building the arbitrary value at runtime) so
@@ -199,6 +224,12 @@ export class MessageRendererComponent {
         if (!row.paired) return '';
         const size = sizeOf(section);
         if (size) return size === 'full' ? 'min-w-0 col-span-full' : 'min-w-0';
+        // A table takes the full row when half of it is too narrow for all its columns.
+        const headers = (section as Section & { headers?: string[] }).headers;
+        if ((section.type === 'table' || section.type === 'technicals') && this.width() > 0) {
+            const half = (this.width() - ROW_GAP_PX) / 2;
+            return tableMinWidth(headers?.length ?? 0) > half ? 'min-w-0 col-span-full' : 'min-w-0';
+        }
         const tier = this.wideTier(section);
         if (tier === 3) return 'min-w-0 col-span-full 5xl:col-span-1';
         if (tier === 2) return 'min-w-0 col-span-full 4xl:col-span-1';
