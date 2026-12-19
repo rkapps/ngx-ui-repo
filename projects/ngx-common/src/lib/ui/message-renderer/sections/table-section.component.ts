@@ -105,6 +105,8 @@ export function tableCsv(headers: string[], rows: NormalizedRow[]): string {
                                 [class]="row.rowType === 'subtotal' ? 'bg-gray-100/70' : 'hover:bg-gray-50'">
                                 @for (cell of row.cells; track $index; let i = $index) {
                                     <td class="px-2 md:px-3 py-1.5 align-top"
+                                        [class.min-w-40]="isLong(cell.value)"
+                                        [class.max-w-sm]="isLong(cell.value)"
                                         [class.text-left]="alignFor(i) === 'left'"
                                         [class.text-right]="alignFor(i) === 'right'"
                                         [class.text-center]="alignFor(i) === 'center'"
@@ -114,7 +116,8 @@ export function tableCsv(headers: string[], rows: NormalizedRow[]): string {
                                         [class.text-amber-600]="cell.signal === 'warning'"
                                         [class.text-gray-700]="row.rowType !== 'subtotal' && (!cell.signal || cell.signal === 'neutral')"
                                         [class.text-gray-900]="row.rowType === 'subtotal' && (!cell.signal || cell.signal === 'neutral')">
-                                        <div class="inline-flex items-center gap-1 whitespace-nowrap">
+                                        <div class="items-center gap-1"
+                                             [class]="isLong(cell.value) ? 'flex whitespace-normal break-words' : 'inline-flex whitespace-nowrap'">
                                             @if (cell.indicator === 'arrow') {
                                                 <span class="font-bold">{{ cell.signal === 'up' ? '↑' : cell.signal === 'down' ? '↓' : '' }}</span>
                                             } @else if (cell.indicator === 'dot') {
@@ -213,6 +216,11 @@ export class TableSectionComponent {
         if (legacy) return legacy;
         if (isReportTable(s.rows)) return this.numericColumns().has(i) ? 'right' : 'left';
         return i === 0 || s.type === 'technicals' || s.layout === 'column' ? 'left' : 'right';
+    }
+
+    /** Long text wraps in a column capped at 24rem, so one wordy column can't stretch the table; short values stay on one line. */
+    protected isLong(value: unknown): boolean {
+        return String(value ?? '').length > 40;
     }
 
     csvText(): string {
