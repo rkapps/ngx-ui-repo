@@ -160,8 +160,8 @@ export class NewConversationComponent {
   protected readonly agentListClass = computed(() => {
     const box = this.tiled() ? 'min-h-[70vh] overflow-hidden rounded-lg border border-border bg-white' : 'border-r border-border bg-white';
     return this.mobileShowForm()
-      ? `hidden md:flex md:w-72 xl:w-96 shrink-0 flex-col ${box}`
-      : `flex w-full md:w-72 xl:w-96 shrink-0 flex-col ${box}`;
+      ? `hidden md:flex md:w-72 xl:w-80 shrink-0 flex-col ${box}`
+      : `flex w-full md:w-72 xl:w-80 shrink-0 flex-col ${box}`;
   });
 
   protected readonly formPanelClass = computed(() => {
@@ -175,7 +175,8 @@ export class NewConversationComponent {
 
   constructor() {
     this.agentService.getAgents().subscribe({
-      next: data => {
+      next: list => {
+        const data = [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
         this.agents.set(data);
         this.loadingAgents.set(false);
         if (data.length && !this.selectedAgent()) {
