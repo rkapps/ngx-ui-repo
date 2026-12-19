@@ -10,6 +10,7 @@ import { BarChartSectionComponent } from './sections/bar-chart-section.component
 import { LineChartSectionComponent } from './sections/line-chart-section.component';
 import { normalizeRows, TableSectionComponent, tableCsv } from './sections/table-section.component';
 import { InsightCardsSectionComponent } from './sections/insight-cards-section.component';
+import { EntriesSectionComponent } from './sections/entries-section.component';
 import { EconomicSignalsSectionComponent } from './sections/economic-signals-section.component';
 import { ConsumerBuzzSectionComponent } from './sections/consumer-buzz-section.component';
 import { PositioningSectionComponent } from './sections/positioning-section.component';
@@ -19,6 +20,9 @@ import { TargetsSectionComponent } from './sections/targets-section.component';
 import { displayValue, formatReportNumber, ratingFill, ratingScore, targetChangePct } from './report-format';
 
 /** `price_targets` and its rustic-report successor `targets`: a narrow list kept to the right of a pair. */
+/** Section types that always take a whole row: summaries, metric cards and entries. */
+const isFullRow = (s: Section): boolean => s.type === 'context' || s.type === 'metric_cards' || s.type === 'entries';
+
 const isTargets = (s: Section) => s.type === 'price_targets' || s.type === 'targets';
 
 /** rustic-report's computed width; null/absent on older reports, which size by content here instead. */
@@ -71,6 +75,7 @@ function hasContent(s: Section): boolean {
         LineChartSectionComponent,
         TableSectionComponent,
         InsightCardsSectionComponent,
+        EntriesSectionComponent,
         EconomicSignalsSectionComponent,
         ConsumerBuzzSectionComponent,
         PositioningSectionComponent,
@@ -222,6 +227,10 @@ export class MessageRendererComponent {
 
     protected sectionColClass(row: SectionRow, section: Section): string {
         if (!row.paired) return '';
+        // Always a row of their own, whatever their `size` or group: summaries, metric cards and entries read best full width.
+        if (isFullRow(section)) return 'min-w-0 col-span-full';
+        // Alone among full-row siblings (e.g. a table next to entries): nothing shares its row, so it takes all of it.
+        if (row.sections.every(s => s === section || isFullRow(s))) return 'min-w-0 col-span-full';
         const size = sizeOf(section);
         if (size) return size === 'full' ? 'min-w-0 col-span-full' : 'min-w-0';
         // A table takes the full row when half of it is too narrow for all its columns.
@@ -367,6 +376,15 @@ export class MessageRendererComponent {
                     lines.push(`${tag}${card.number ?? i + 1}. ${card.title}`);
                     lines.push(`   ${card.evidence}`);
                     if (card.source) lines.push(`   Source: ${card.source}`);
+                    lines.push('');
+                }
+                break;
+            case 'entries':
+                for (const entry of section.data ?? []) {
+                    lines.push([entry.title, entry.date].filter(Boolean).join(' — '));
+                    if (entry.meta) lines.push(`   ${entry.meta}`);
+                    lines.push(`   ${entry.body}`);
+                    if (entry.source) lines.push(`   Source: ${entry.source}`);
                     lines.push('');
                 }
                 break;

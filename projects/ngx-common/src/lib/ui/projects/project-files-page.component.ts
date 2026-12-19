@@ -1,10 +1,10 @@
 import { Component, computed, DestroyRef, effect, inject, input, signal, type TemplateRef, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
-import { TwangButtonComponent, TwangInputComponent, TwangTableComponent, type TwangTableColumn } from 'ngx-twang-ui';
+import { TwangButtonComponent, TwangTableComponent, type TwangTableColumn } from 'ngx-twang-ui';
 import { concatMap, finalize, from, type Subscription, tap } from 'rxjs';
-import { type Project, type ProjectFile, type ProjectFileStatus, type ProjectSearchResult, ProjectService } from '../../services/project.service';
+import { type Project, type ProjectFile, type ProjectFileStatus, ProjectService } from '../../services/project.service';
 import { PageBreadcrumbs } from '../breadcrumbs/page-breadcrumbs';
 import { ThreePanelLayoutComponent } from '../three-panel-layout/three-panel-layout.component';
 import { errorText, formatWhen } from './project-utils';
@@ -44,17 +44,18 @@ function uploadErrorText(err: unknown): string {
 
 /**
  * A project's files (`/projects/:id`): the files table in the middle (`GET /projects/{id}/files`),
- * Upload in the page header (PDFs, one at a time, `POST /projects/{id}/files`), and Search in the
- * right panel (`GET /projects/{id}/search`). The list reloads on open, after uploads, and on refresh.
+ * Upload in the page header (PDFs, one at a time, `POST /projects/{id}/files`), and the selected
+ * file's details in the right panel (or the upload form). Search is a child page
+ * (`/projects/:id/search`). The list reloads on open, after uploads, and on refresh.
  */
 @Component({
   selector: 'app-project-files-page',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, ThreePanelLayoutComponent, TwangButtonComponent, TwangInputComponent, TwangTableComponent],
+  imports: [LucideAngularModule, ThreePanelLayoutComponent, TwangButtonComponent, TwangTableComponent],
   template: `
     <app-three-panel-layout
       [showLeft]="false"
-      [rightTitle]="pending().length ? 'Upload files' : 'Search'"
+      [rightTitle]="pending().length ? 'Upload files' : 'File details'"
       storageKey="projects.files.layout"
       rightWidth="w-[32rem]"
       panelMinHeight="min-h-[70vh]"
@@ -112,16 +113,17 @@ function uploadErrorText(err: unknown): string {
             [columns]="columns"
             [loading]="filesLoading()"
             [fillContainerWidth]="true"
+            [onRowClick]="select"
+            [rowClass]="rowClass"
             initialSortKey="created_at"
             initialSortDir="desc"
-            tableMinWidthClass="min-w-[760px]"
+            tableMinWidthClass="min-w-[700px]"
             emptyMessage="No files yet — use Upload to add PDFs."
           />
         </div>
       </div>
 
-      <!-- Right: search over the project's indexed chunks (for testing). Exactly the panel's height:
-           the query stays at the top and only the results scroll. -->
+      <!-- Right: the upload form while files are chosen, else the selected file's details. -->
       <div right class="flex min-h-0 flex-1 flex-col text-sm">
         @if (pending().length) {
           <!-- Upload: a required description per chosen file, then upload them one at a time. -->
@@ -183,76 +185,41 @@ function uploadErrorText(err: unknown): string {
               />
             </div>
           </div>
-        } @else {
-          <div class="flex shrink-0 flex-col gap-3 border-b border-border p-4">
-            <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-medium text-text-muted">Query</label>
-              <twang-input placeholder="What are you looking for?" [ngModel]="query()" (ngModelChange)="query.set($event)" (keydown.enter)="search()" />
-            </div>
-            <div class="flex items-end gap-2">
-              <div class="flex w-24 flex-col gap-1.5">
-                <label class="text-xs font-medium text-text-muted">Top K</label>
-                <twang-input type="number" min="1" step="1" placeholder="5" [ngModel]="topK()" (ngModelChange)="topK.set('' + ($event ?? ''))" />
-              </div>
-              @if (searchResults(); as results) {
-                <span class="pb-2 text-xs text-text-muted">{{ results.length }} result{{ results.length === 1 ? '' : 's' }}</span>
-              }
-              <twang-button
-                class="ml-auto"
-                variant="primary"
-                size="sm"
-                icon="search"
-                label="Search"
-                [loading]="searching()"
-                [disabled]="searching() || !query().trim()"
-                (buttonClick)="search()"
-              />
-            </div>
-            @if (searchError()) {
-              <div class="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-700">
-                <lucide-icon name="circle-alert" [size]="14" class="mt-0.5 shrink-0" />
-                <span class="min-w-0 flex-1 break-words">{{ searchError() }}</span>
-              </div>
-            }
-          </div>
-
+        } @else if (selectedFile(); as f) {
           <div class="min-h-0 flex-1 overflow-y-auto p-4">
-            @if (searchResults(); as results) {
-              @if (results.length) {
-                <ol class="flex flex-col gap-2">
-                  @for (r of results; track r.chunk_id; let i = $index) {
-                    @let open = expanded().has(r.chunk_id);
-                    <li class="overflow-hidden rounded-md border border-border">
-                      <button
-                        type="button"
-                        class="flex w-full items-center gap-2 px-2.5 py-2 text-left text-xs hover:bg-surface-muted"
-                        [class.bg-surface-muted]="open"
-                        [attr.aria-expanded]="open"
-                        (click)="toggleResult(r.chunk_id)"
-                      >
-                        <lucide-icon name="chevron-right" [size]="14" class="shrink-0 text-text-muted transition-transform" [class.rotate-90]="open" />
-                        <span class="shrink-0 tabular-nums text-text-muted">{{ i + 1 }}.</span>
-                        <span class="min-w-0 flex-1 truncate">
-                          <span class="font-medium" [title]="r.file_name">{{ r.file_name }}</span>
-                          <span class="text-text-muted"> · p{{ r.page }} · #{{ r.seq }}</span>
-                        </span>
-                        <span class="shrink-0 rounded bg-primary-50 px-1.5 py-0.5 font-mono tabular-nums text-primary-700" title="Cosine similarity">
-                          {{ r.score.toFixed(3) }}
-                        </span>
-                      </button>
-                      @if (open) {
-                        <p class="whitespace-pre-wrap border-t border-border px-2.5 py-2 text-xs leading-relaxed text-text">{{ r.text }}</p>
-                      }
-                    </li>
-                  }
-                </ol>
+            <div class="flex items-start gap-2">
+              <lucide-icon name="file-text" [size]="16" class="mt-0.5 shrink-0 text-primary-600" />
+              <h3 class="min-w-0 flex-1 break-words text-sm font-semibold">{{ f.name }}</h3>
+            </div>
+            <section class="mt-4 flex flex-col gap-1.5">
+              <span class="text-xs font-semibold uppercase tracking-wider text-primary-600">Description</span>
+              @if (f.description) {
+                <p class="whitespace-pre-wrap break-words">{{ f.description }}</p>
               } @else {
-                <p class="text-text-muted">No matches.</p>
+                <p class="text-text-muted">None.</p>
               }
-            } @else {
-              <p class="text-text-muted">Search the project's indexed chunks.</p>
+            </section>
+            <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-border pt-4">
+              <dt class="text-xs text-text-muted">Status</dt>
+              <dd [class]="statusClass(f)">{{ f.status }}</dd>
+              <dt class="text-xs text-text-muted">Chunks</dt>
+              <dd class="tabular-nums">{{ f.chunk_count }}</dd>
+              <dt class="text-xs text-text-muted">Size</dt>
+              <dd>{{ formatSize(f.size) }}</dd>
+              <dt class="text-xs text-text-muted">Uploaded</dt>
+              <dd>{{ formatWhen(f.created_at) }}</dd>
+              <dt class="text-xs text-text-muted">ID</dt>
+              <dd class="break-all font-mono text-xs">{{ f.id }}</dd>
+            </dl>
+            @if (f.error) {
+              <section class="mt-4 flex flex-col gap-1.5 border-t border-border pt-4">
+                <span class="text-xs font-semibold uppercase tracking-wider text-red-700">Error</span>
+                <p class="whitespace-pre-wrap break-words text-red-700">{{ f.error }}</p>
+              </section>
             }
           </div>
+        } @else {
+          <div class="flex flex-1 items-center justify-center p-8 text-center text-text-muted">Select a file to see its details.</div>
         }
       </div>
     </app-three-panel-layout>
@@ -260,6 +227,7 @@ function uploadErrorText(err: unknown): string {
     <!-- Rendered in the page header (right side) via PageBreadcrumbs.actions. -->
     <ng-template #headerActions>
       <input #fileInput type="file" multiple accept=".pdf,application/pdf" class="hidden" (change)="choose(fileInput)" />
+      <twang-button variant="default" size="sm" icon="search" label="Search" title="Search this project's indexed files" (buttonClick)="router.navigate(['/projects', id(), 'search'])" />
       <twang-button
         variant="primary"
         size="sm"
@@ -277,6 +245,7 @@ export class ProjectFilesPageComponent {
   /** Route `:id`. */
   readonly id = input.required<string>();
 
+  protected readonly router = inject(Router);
   private readonly projectService = inject(ProjectService);
   private readonly breadcrumbs = inject(PageBreadcrumbs);
   private readonly destroyRef = inject(DestroyRef);
@@ -301,24 +270,24 @@ export class ProjectFilesPageComponent {
   protected readonly uploading = signal<{ done: number; total: number; name: string } | null>(null);
   private filesSub?: Subscription;
 
-  protected readonly query = signal('');
-  protected readonly topK = signal('');
-  protected readonly searching = signal(false);
-  protected readonly searchError = signal<string | null>(null);
-  /** Null until a search has run. */
-  protected readonly searchResults = signal<ProjectSearchResult[] | null>(null);
-  /** Results (by chunk id) whose text is shown; every new search starts all collapsed. */
-  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
-  private searchSub?: Subscription;
+  /** The row clicked: its details show in the right panel (by id, so a reload keeps it current). */
+  private readonly selectedId = signal<string | null>(null);
+  protected readonly selectedFile = computed(() => this.files().find(f => f.id === this.selectedId()) ?? null);
+  protected readonly select = (f: ProjectFile) => {
+    this.selectedId.set(f.id);
+    this.layout()?.expandRight();
+  };
+  protected readonly rowClass = (f: ProjectFile) => (f.id === this.selectedId() ? 'bg-primary-50' : '');
+  protected readonly formatWhen = formatWhen;
+  protected statusClass(f: ProjectFile): string {
+    return FILE_STATUS_CLASS[f.status] ?? '';
+  }
 
   protected readonly columns: TwangTableColumn<ProjectFile>[] = [
-    { id: 'name', header: 'Name', align: 'left', sortable: true, width: '240px', cellTruncate: true, value: f => f.name },
-    { id: 'description', header: 'Description', align: 'left', sortable: false, fillRemaining: true, minWidth: '200px', cellTruncate: true, value: f => f.description ?? '' },
+    { id: 'name', header: 'Name', align: 'left', sortable: true, fillRemaining: true, minWidth: '360px', cellTruncate: true, value: f => f.name },
     { id: 'status', header: 'Status', align: 'left', sortable: true, width: '120px', value: f => f.status, cellClass: f => FILE_STATUS_CLASS[f.status] ?? '' },
-    { id: 'chunks', header: 'Chunks', align: 'right', sortable: true, width: '100px', value: f => f.chunk_count },
-    { id: 'size', header: 'Size', align: 'right', sortable: true, width: '100px', value: f => f.size, format: v => (v == null ? '' : formatSize(Number(v))) },
     { id: 'created_at', header: 'Uploaded', align: 'left', sortable: true, width: '170px', value: f => f.created_at, format: v => formatWhen(v) },
-    { id: 'error', header: 'Error', align: 'left', sortable: false, width: '220px', cellTruncate: true, value: f => f.error ?? '', cellClass: 'text-red-700' },
+    // Row actions sit right after the name so they stay in view when the table scrolls sideways.
     {
       id: 'reingest',
       header: '',
@@ -347,6 +316,7 @@ export class ProjectFilesPageComponent {
       value: () => '',
       onCellClick: f => this.confirmingDelete.set(f),
     },
+    { id: 'error', header: 'Error', align: 'left', sortable: false, width: '220px', cellTruncate: true, value: f => f.error ?? '', cellClass: 'text-red-700' },
   ];
 
   /** The file whose Delete was clicked, waiting for confirmation above the table. */
@@ -365,6 +335,7 @@ export class ProjectFilesPageComponent {
         next: () => {
           this.confirmingDelete.set(null);
           this.files.update(files => files.filter(f => f.id !== file.id));
+          if (this.selectedId() === file.id) this.selectedId.set(null);
         },
         error: err => {
           console.error('Failed to delete file', err);
@@ -427,13 +398,11 @@ export class ProjectFilesPageComponent {
       if (this.breadcrumbs.actions() === this.headerActions()) this.breadcrumbs.actions.set(null);
       this.breadcrumbs.set([]);
       this.filesSub?.unsubscribe();
-      this.searchSub?.unsubscribe();
     });
 
     effect(() => {
       const id = this.id();
       this.project.set(null);
-      this.searchResults.set(null);
       this.projectService
         .getProject(id)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -518,38 +487,6 @@ export class ProjectFilesPageComponent {
           console.error('Failed to upload project file', err);
           const name = batch[uploaded]?.file.name ?? 'a file';
           this.uploadError.set(`Couldn't upload ${name}: ${uploadErrorText(err)}`);
-        },
-      });
-  }
-
-
-  protected toggleResult(chunkId: string): void {
-    const next = new Set(this.expanded());
-    if (next.has(chunkId)) next.delete(chunkId);
-    else next.add(chunkId);
-    this.expanded.set(next);
-  }
-
-  protected search(): void {
-    const q = this.query().trim();
-    if (!q) return;
-    const k = this.topK().trim();
-    const topK = /^\d+$/.test(k) && Number(k) > 0 ? Number(k) : null;
-    this.searchSub?.unsubscribe();
-    this.searching.set(true);
-    this.searchError.set(null);
-    this.searchSub = this.projectService
-      .searchProject(this.id(), q, topK)
-      .pipe(finalize(() => this.searching.set(false)))
-      .subscribe({
-        next: results => {
-          this.expanded.set(new Set());
-          this.searchResults.set([...results].sort((a, b) => b.score - a.score));
-        },
-        error: err => {
-          console.error('Project search failed', err);
-          this.searchResults.set(null);
-          this.searchError.set(errorText(err, 'Search failed.'));
         },
       });
   }

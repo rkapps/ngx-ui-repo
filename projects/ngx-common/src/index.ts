@@ -109,6 +109,7 @@ export {
 } from './lib/services/project.service';
 export { ProjectsPageComponent } from './lib/ui/projects/projects-page.component';
 export { ProjectFilesPageComponent } from './lib/ui/projects/project-files-page.component';
+export { ProjectSearchPageComponent } from './lib/ui/projects/project-search-page.component';
 export { InvitesPageComponent } from './lib/ui/tenant-admin/invites-page.component';
 export { AccessGroupsComponent } from './lib/ui/admin-access/access-groups.component';
 export { AccessUsersComponent } from './lib/ui/admin-access/access-users.component';

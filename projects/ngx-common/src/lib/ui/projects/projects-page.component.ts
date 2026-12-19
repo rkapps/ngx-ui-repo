@@ -107,7 +107,7 @@ function parseCount(text: string): number | null {
           @if (mode() === 'create') {
             <div class="flex flex-col gap-1.5">
               <label class="text-xs font-medium text-text-muted">Embedding model</label>
-              <twang-input placeholder="Server default" [mono]="true" [ngModel]="embeddingModel()" (ngModelChange)="embeddingModel.set($event)" />
+              <twang-input placeholder="Server default" [mono]="true" [disabled]="true" [ngModel]="embeddingModel()" (ngModelChange)="embeddingModel.set($event)" />
             </div>
             <section class="flex flex-col gap-2 border-t border-border pt-3">
               <span class="text-xs font-semibold uppercase tracking-wider text-primary-600">Chunking</span>

@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { API_BASE_URL } from './api-url.token';
@@ -45,7 +45,7 @@ export interface ProjectUpdateRequest {
   description: string | null;
 }
 
-/** One matching chunk from `GET /projects/{id}/search`. */
+/** One matching chunk from `POST /projects/{id}/search`. */
 export interface ProjectSearchResult {
   chunk_id: string;
   file_id: string;
@@ -83,11 +83,11 @@ export class ProjectService {
     return this.http.post<Project>(`${this.base}/projects`, request);
   }
 
-  /** Semantic search over a project's indexed chunks (`top_k` omitted → the server's default). */
-  searchProject(projectId: string, q: string, topK?: number | null): Observable<ProjectSearchResult[]> {
-    let params = new HttpParams().set('q', q);
-    if (topK != null) params = params.set('top_k', topK);
-    return this.http.get<ProjectSearchResult[]>(`${this.base}/projects/${encodeURIComponent(projectId)}/search`, { params });
+  /** Semantic search over the given files' indexed chunks (`top_k` omitted → the server's default). */
+  searchProject(projectId: string, fileIds: string[], q: string, topK?: number | null): Observable<ProjectSearchResult[]> {
+    const body: { file_ids: string[]; q: string; top_k?: number } = { file_ids: fileIds, q };
+    if (topK != null) body.top_k = topK;
+    return this.http.post<ProjectSearchResult[]>(`${this.base}/projects/${encodeURIComponent(projectId)}/search`, body);
   }
 
   updateProject(projectId: string, request: ProjectUpdateRequest): Observable<Project> {

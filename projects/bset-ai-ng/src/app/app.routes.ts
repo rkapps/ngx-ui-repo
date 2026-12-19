@@ -34,8 +34,9 @@ export const routes: Routes = [
     canActivate: [authGuard, featureGuard('projects')],
     children: [
       { path: '', loadComponent: () => import('ngx-common').then(m => m.ProjectsPageComponent) },
-      // A project's files: table, upload, and search.
+      // A project's files (table, upload, file details), and its search as a child page.
       { path: ':id', loadComponent: () => import('ngx-common').then(m => m.ProjectFilesPageComponent) },
+      { path: ':id/search', loadComponent: () => import('ngx-common').then(m => m.ProjectSearchPageComponent) },
     ],
   },
   {

@@ -15,7 +15,7 @@ const configPages = (base: string): ShellNavItem[] => [
   selector: 'app-root',
   standalone: true,
   imports: [AppShellComponent],
-  template: `<app-shell [navItems]="navItems()" [error]="userService.loadError()" />`,
+  template: `<app-shell sidebarWidth="w-80 xl:w-[22rem]" [navItems]="navItems()" [error]="userService.loadError()" />`,
 })
 export class AppComponent {
   // Eagerly constructed so the backend user is fetched from /auth/user on login.

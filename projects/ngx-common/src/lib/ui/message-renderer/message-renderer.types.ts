@@ -39,6 +39,9 @@ export interface TechnicalsSection    { type: 'technicals';        title?: strin
 /** `number` is absent in rustic-report (cards are numbered by position). */
 export interface InsightCard          { number?: number | string; title: string; evidence: string; source?: string | null; signal?: Signal | null; }
 export interface InsightCardsSection  { type: 'insight_cards';     title?: string; group?: string; data: InsightCard[]; }
+/** One record — a study, a visit, a filing — as a full-width card; for long text a table can't hold. `date` is as written. */
+export interface Entry                { title: string; date?: string | null; meta?: string | null; body: string; signal?: Signal | null; source?: string | null; }
+export interface EntriesSection       { type: 'entries';           title?: string; group?: string; data: Entry[]; }
 export interface EconomicSignalItem   { label: string; value: string; date?: string; source?: string; signal?: Signal; }
 export interface EconomicSignalsSection { type: 'economic_signals'; title?: string; group?: string; data: EconomicSignalItem[]; }
 export interface PositioningTheme     { label: string; value: string; signal?: Signal; }
@@ -70,6 +73,7 @@ export type Section =
     | TableSection
     | TechnicalsSection
     | InsightCardsSection
+    | EntriesSection
     | EconomicSignalsSection
     | PositioningSection
     | ConsumerBuzzSection
