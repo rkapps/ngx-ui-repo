@@ -56,6 +56,7 @@ export const routes: Routes = [
       { path: 'mcp-servers', loadComponent: () => import('ngx-common').then(m => m.McpServersPageComponent), data: { scope: 'platform' } },
       { path: 'chat-templates', loadComponent: () => import('ngx-common').then(m => m.ChatTemplatesPageComponent) },
       { path: 'llm-presets', loadComponent: () => import('ngx-common').then(m => m.LlmPresetsPageComponent) },
+      { path: 'schemas', loadComponent: () => import('ngx-common').then(m => m.SchemasPageComponent) },
       ...configChildren('platform'),
     ],
   },

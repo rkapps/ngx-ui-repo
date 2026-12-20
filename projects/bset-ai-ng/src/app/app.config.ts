@@ -91,6 +91,7 @@ import {
   Upload,
   FolderOpen,
   Download,
+  FileJson,
   FileText,
   Search,
 } from 'lucide-angular';
@@ -185,6 +186,7 @@ const icons = {
   Upload,
   FolderOpen,
   Download,
+  FileJson,
   FileText,
   Search,
 };

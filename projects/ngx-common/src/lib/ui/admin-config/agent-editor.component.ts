@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, inject, linkedSignal, signal, type TemplateRef, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, type TemplateRef, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -22,6 +22,7 @@ import {
   type Preset,
   type PresetChoice,
   type ProviderConfig,
+  type Schema,
   type ToolDefinition,
 } from '../../services/admin-config.service';
 import { ORIGIN_LABELS, type Origin, originLabel } from '../../models/origin';
@@ -86,7 +87,7 @@ function blankAgent(): AgentConfig {
     mcp_tools: [],
     conversation: null,
     pipeline: null,
-    response_format_schema: null,
+    response_format_schema_id: null,
   };
 }
 
@@ -125,18 +126,6 @@ function errorText(err: unknown, fallback: string): string {
   return typeof body === 'string' && body.trim() ? body : fallback;
 }
 
-/** The schema in the Response format box: null when empty, undefined unless it's a JSON object. */
-function parseSchema(text: string): unknown {
-  if (!text.trim()) return null;
-  try {
-    const value: unknown = JSON.parse(text);
-    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** The backend runs any `pipeline.type` other than "deterministic" as dynamic. */
 const pipelineMode = (p: PipelineConfig | null | undefined): PipelineType => (p?.type === 'deterministic' ? 'deterministic' : 'dynamic');
@@ -188,8 +177,6 @@ const pipelineMode = (p: PipelineConfig | null | undefined): PipelineType => (p?
                   <span class="text-red-600">{{ saveError() }}</span>
                 } @else if (isNew() && !idValid()) {
                   Enter an ID (letters, numbers, - or _) to create the agent.
-                } @else if (schemaError()) {
-                  Fix the response format JSON to save.
                 } @else {
                   Unsaved changes
                 }
@@ -200,7 +187,7 @@ const pipelineMode = (p: PipelineConfig | null | undefined): PipelineType => (p?
                 size="sm"
                 [label]="isNew() ? 'Create agent' : 'Save draft'"
                 [loading]="saving()"
-                [disabled]="saving() || (isNew() && !idValid()) || !!schemaError()"
+                [disabled]="saving() || (isNew() && !idValid())"
                 (buttonClick)="save()"
               />
             </div>
@@ -607,20 +594,29 @@ const pipelineMode = (p: PipelineConfig | null | undefined): PipelineType => (p?
             <section id="sec-response" class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-white">
               <h2 class="flex shrink-0 items-center gap-2 border-b border-border px-4 py-3 text-sm font-semibold text-primary-600">
                 Response format
-                <span class="ml-auto text-xs font-normal" [class]="schemaError() ? 'text-red-600' : 'text-text-muted'">
-                  {{ schemaError() ?? (draft().response_format_schema === null ? 'None — free-form text' : 'JSON schema') }}
+                <span class="ml-auto text-xs font-normal text-text-muted">
+                  {{ draft().response_format_schema_id ? 'JSON schema' : 'None — free-form text' }}
                 </span>
               </h2>
-              <div class="flex min-h-0 flex-1 flex-col p-4">
-                <textarea
-                  class="min-h-48 w-full flex-1 resize-none rounded-lg border bg-white px-3 py-2 font-mono text-xs leading-relaxed text-text placeholder:text-text-muted outline-none transition-shadow focus:ring-2"
-                  [class]="schemaError() ? 'border-red-400 focus:border-red-400 focus:ring-red-400/20' : 'border-border focus:border-primary-400 focus:ring-primary-400/20'"
-                  placeholder="Paste a JSON schema for the agent's response; leave empty for free-form text"
-                  spellcheck="false"
-                  [value]="schemaText()"
-                  (input)="setSchemaText($any($event.target).value)"
-                  (blur)="formatSchema()"
-                ></textarea>
+              <div class="flex min-h-0 flex-1 flex-col gap-3 p-4">
+                <div class="flex max-w-xl flex-col gap-1.5">
+                  <label class="text-xs font-medium text-text-muted">Schema</label>
+                  <twang-dropdown
+                    [options]="schemaOptions()"
+                    [value]="draft().response_format_schema_id ?? ''"
+                    (valueChange)="patch({ response_format_schema_id: $any($event) || null })"
+                  />
+                </div>
+                <!-- The chosen schema's document, from Platform › Schemas (read-only). -->
+                @if (draft().response_format_schema_id; as schemaId) {
+                  @if (schemaDocument(); as doc) {
+                    <pre class="min-h-48 flex-1 overflow-auto rounded-lg border border-border bg-surface-muted p-3 font-mono text-xs leading-relaxed">{{ doc }}</pre>
+                  } @else if (schemasLoaded()) {
+                    <p class="text-xs text-red-600">Schema "{{ schemaId }}" was not found — pick another, or None for free-form text.</p>
+                  }
+                } @else {
+                  <p class="text-xs text-text-muted">The agent replies in free-form text. Pick a schema to make it reply in that JSON structure.</p>
+                }
               </div>
             </section>
           }
@@ -1097,32 +1093,28 @@ export class AgentEditorComponent {
     // ── System prompt ──
   /** Rough token estimate (~4 chars/token) — just a size hint. */
   // ── Response format ──
-  /**
-   * The schema textarea's text. Follows the draft (load, discard, viewing a version) but keeps what
-   * was typed while it still parses to the same schema, so typing isn't reformatted under the cursor.
-   */
-  protected readonly schemaText = linkedSignal<unknown, string>({
-    source: () => this.draft().response_format_schema,
-    computation: (schema, prev) =>
-      prev && sameJson(parseSchema(prev.value), schema) ? prev.value : schema == null ? '' : JSON.stringify(schema, null, 2),
+  /** Enabled schemas (`/admin/schemas`), by id. */
+  private readonly schemas = signal<Schema[]>([]);
+  protected readonly schemasLoaded = signal(false);
+  protected readonly schemaOptions = computed<TwangDropdownOption[]>(() =>
+    withCurrent(
+      [
+        { value: '', label: 'None — free-form text' },
+        ...this.schemas().filter(s => s.enabled).map((s): TwangDropdownOption => ({ value: s.id, label: s.name ? `${s.id} — ${s.name}` : s.id })),
+      ],
+      this.draft().response_format_schema_id,
+    ),
+  );
+  /** The selected schema's document, indented; empty when none is selected or it isn't found. */
+  protected readonly schemaDocument = computed(() => {
+    const schema = this.schemas().find(s => s.id === this.draft().response_format_schema_id);
+    if (!schema) return '';
+    try {
+      return JSON.stringify(JSON.parse(schema.schema_json), null, 2);
+    } catch {
+      return schema.schema_json;
+    }
   });
-  /** Why the text isn't a usable schema; while set, the draft keeps the last valid one and Save is off. */
-  protected readonly schemaError = computed(() => {
-    const parsed = parseSchema(this.schemaText());
-    return parsed === undefined ? 'Invalid JSON — must be an object' : null;
-  });
-
-  protected setSchemaText(text: string): void {
-    this.schemaText.set(text);
-    const schema = parseSchema(text);
-    if (schema !== undefined) this.patch({ response_format_schema: schema });
-  }
-
-  /** Pretty-prints valid JSON when leaving the box (pastes are often minified). */
-  protected formatSchema(): void {
-    const schema = parseSchema(this.schemaText());
-    if (schema !== undefined) this.schemaText.set(schema === null ? '' : JSON.stringify(schema, null, 2));
-  }
 
   protected readonly promptTokens = computed(() => Math.ceil(this.draft().system_prompt.length / 4));
 
@@ -1154,6 +1146,20 @@ export class AgentEditorComponent {
 
     this.loadToolSource('registry', this.configService.getTools(), destroyRef);
     this.loadToolSource('mcp', this.configService.getMcpTools(), destroyRef);
+
+    this.configService
+      .getSchemas('admin')
+      .pipe(takeUntilDestroyed(destroyRef))
+      .subscribe({
+        next: schemas => {
+          this.schemas.set(schemas);
+          this.schemasLoaded.set(true);
+        },
+        error: err => {
+          console.error('Failed to load schemas', err);
+          this.schemasLoaded.set(true);
+        },
+      });
 
     this.configService
       .getPresetChoices()
@@ -1479,6 +1485,9 @@ export class AgentEditorComponent {
 
   /** The config as saved: synthesizer and delivery dropped unless a standalone pipeline; pipeline agents never standalone. */
   private forSave(config: AgentConfig): AgentConfig {
+    // The inline schema is gone: agents carry only `response_format_schema_id`; drop it from configs saved before.
+    const { response_format_schema: _legacy, ...current } = config as AgentConfig & { response_format_schema?: unknown };
+    config = current;
     // A pipeline agent is never standalone; clears the flag on older configs saved with it on.
     if (config.execution === 'pipeline_agent' && config.standalone) config = { ...config, standalone: false };
     if (config.execution === 'pipeline' && config.standalone) return config;

@@ -109,6 +109,7 @@ export class AppComponent {
           { label: 'MCP Servers', icon: 'plug', link: '/platform/mcp-servers' },
           { label: 'Chat Templates', icon: 'message-square-plus', link: '/platform/chat-templates' },
           { label: 'LLM Presets', icon: 'sliders-horizontal', link: '/platform/llm-presets' },
+          { label: 'Schemas', icon: 'file-json', link: '/platform/schemas' },
         ],
       });
     }

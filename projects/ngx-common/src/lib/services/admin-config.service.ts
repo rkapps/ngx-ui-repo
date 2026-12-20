@@ -59,6 +59,16 @@ export interface LlmPreset {
   parameters: LlmParameters;
 }
 
+/** A JSON Schema document agents can reference (`GET /platform/schemas`); `schema_json` is the document as a string. */
+export interface Schema {
+  id: string;
+  enabled: boolean;
+  origin: Origin;
+  name: string;
+  description?: string | null;
+  schema_json: string;
+}
+
 /** Preset list order: `sort_order` ascending (unset last), then id. */
 export function byPresetOrder(a: Pick<LlmPreset, 'id' | 'sort_order'>, b: Pick<LlmPreset, 'id' | 'sort_order'>): number {
   const ao = a.sort_order ?? Number.POSITIVE_INFINITY;
@@ -111,7 +121,8 @@ export interface AgentConfig {
   mcp_tools: string[];
   conversation: AgentConversationConfig | null;
   pipeline: PipelineConfig | null;
-  response_format_schema: unknown | null;
+  /** The `Schema` (Platform › Schemas) the agent's response must follow; null = free-form text. */
+  response_format_schema_id?: string | null;
   /** How each turn is delivered beyond the screen; runs once per turn, not seen by the orchestrator. */
   delivery?: DeliveryConfig | null;
 }
@@ -382,6 +393,16 @@ export class AdminConfigService {
         return of([]);
       }),
     );
+  }
+
+  /** Platform: every schema (`GET /platform/schemas`). */
+  getSchemas(scope: ConfigScope = 'platform'): Observable<Schema[]> {
+    return this.http.get<Schema[]>(`${this.base}/${scope}/schemas`);
+  }
+
+  /** Platform: save these schemas (`POST /platform/schemas/import`). Empty response = success. */
+  importSchemas(schemas: Schema[]): Observable<void> {
+    return this.http.post<void>(`${this.base}/platform/schemas/import`, schemas);
   }
 
   /** Platform: save these LLM presets (`POST /platform/llm_presets/import`). Empty response = success. */
