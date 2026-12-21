@@ -14,19 +14,20 @@ export const isReportTable = (rows: TableRowInput[] | null | undefined): boolean
 
 /**
  * A cell with its display text: a bare value or a `{ value, ... }` object. A number is formatted
- * with the cell's format, else the row's (rustic-report); with neither it shows as sent.
+ * with the cell's format, else the fallback passed in; with neither it shows as sent.
  */
-function normalizeCell(cell: TableCellInput | unknown, rowFormat?: ReportFormat | null): TableCell {
+function normalizeCell(cell: TableCellInput | unknown, fallback?: ReportFormat | null): TableCell {
     if (cell && typeof cell === 'object' && 'value' in cell) {
         const c = cell as TableCell;
-        return { ...c, value: displayValue(c.value, c.format ?? rowFormat ?? undefined) };
+        return { ...c, value: displayValue(c.value, c.format ?? fallback ?? undefined) };
     }
-    return { value: displayValue(cell as string | number | null | undefined, rowFormat ?? undefined) };
+    return { value: displayValue(cell as string | number | null | undefined, fallback ?? undefined) };
 }
 
 /**
  * Every row shape — rustic-report's `{ label, format, cells }` and the older ones — as display cells.
- * `formats` are per-column formats (index 0 = label column); a cell's or row's own format wins.
+ * `formats` are per-column formats (index 0 = label column). As in rustic-report, a cell's own
+ * format wins, then its column's, then its row's.
  */
 export function normalizeRows(source: TableRowInput[] | null | undefined, formats?: (ReportFormat | null)[] | null): NormalizedRow[] {
     const col = (i: number) => formats?.[i] ?? null;
@@ -37,7 +38,7 @@ export function normalizeRows(source: TableRowInput[] | null | undefined, format
         if (row && typeof row === 'object') {
             // rustic-report: { label, format, cells } — the label is the first column.
             if (isReportRow(row)) {
-                return { rowType: row.kind === 'subtotal' ? 'subtotal' : row.row_type, cells: [{ value: row.label }, ...row.cells.map((c, j) => normalizeCell(c, row.format ?? col(j + 1)))] };
+                return { rowType: row.kind === 'subtotal' ? 'subtotal' : row.row_type, cells: [{ value: row.label }, ...row.cells.map((c, j) => normalizeCell(c, col(j + 1) ?? row.format))] };
             }
             // Row wrapper: { row_type, cells: [...] }
             if ('cells' in row && Array.isArray((row as TableRow).cells)) {
