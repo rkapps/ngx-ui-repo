@@ -99,8 +99,8 @@ const seconds = (ms: number | null | undefined) => (ms == null ? '—' : (ms / 1
         <div middle class="flex min-h-[28rem] flex-1 flex-col overflow-hidden rounded-lg border border-border bg-white">
           @if (selected(); as row) {
             <div class="flex shrink-0 items-center gap-2 border-b border-border px-4 py-3">
-              <lucide-icon [name]="icon(row)" [size]="16" [class]="kindText(row) || 'text-text-muted'" />
-              <span class="min-w-0 truncate text-sm font-semibold" [class]="kindText(row) || 'text-text'">{{ row.label }}</span>
+              <lucide-icon [name]="icon(row)" [size]="16" [class]="row.error ? 'text-red-600' : kindText(row) || 'text-text-muted'" />
+              <span class="min-w-0 truncate text-sm font-semibold" [class]="row.error ? 'text-red-600' : kindText(row) || 'text-text'">{{ row.label }}</span>
               @if (row.error) {
                 <span class="rounded bg-red-50 px-1.5 py-0.5 text-[10px] uppercase text-red-700">error</span>
               }
@@ -193,7 +193,11 @@ const seconds = (ms: number | null | undefined) => (ms == null ? '—' : (ms / 1
                   @default {
                     @if (asAgent(row); as a) {
                       <dt class="text-xs text-text-muted">Agent</dt>
-                      <dd class="break-all font-mono text-xs">{{ a.turn.agent_id }}</dd>
+                      <dd class="break-all font-mono text-xs" [class.text-red-600]="!!a.agent?.error">{{ a.turn.agent_id }}</dd>
+                      @if (a.agent?.error) {
+                        <dt class="text-xs text-text-muted">Status</dt>
+                        <dd class="text-red-600">{{ statusLabel(a.agent!.status) }}</dd>
+                      }
                       @if (a.agent?.model) {
                         <dt class="text-xs text-text-muted">Model</dt>
                         <dd class="break-all">{{ a.agent!.model }}</dd>
@@ -335,6 +339,11 @@ const seconds = (ms: number | null | undefined) => (ms == null ? '—' : (ms / 1
                 }
                 @default {
                   @if (asAgent(row); as a) {
+                    @if (a.agent?.error; as e) {
+                      <div role="alert" class="shrink-0 whitespace-pre-wrap break-words rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                        <span class="font-semibold">Failed at iteration {{ e.iteration }}:</span> {{ e.message }}
+                      </div>
+                    }
                     <!-- Prompt stays short unless Content is collapsed; collapsing either gives the other the room. -->
                     <app-json-view
                       title="Prompt"
@@ -347,6 +356,7 @@ const seconds = (ms: number | null | undefined) => (ms == null ? '—' : (ms / 1
                     <app-json-view
                       title="Content"
                       [text]="a.turn.content || a.agent?.content"
+                      [emptyText]="a.agent?.error ? 'No content — the agent failed before answering.' : 'None.'"
                       [collapsible]="true"
                       [fill]="true"
                       [(collapsed)]="secondCollapsed"
@@ -510,7 +520,7 @@ export class TurnExecutionComponent {
       isLabelColumn: true,
       fillRemaining: true,
       value: r => (r.error ? `${r.label} (error)` : r.label),
-      cellClass: kindText,
+      cellClass: r => (r.error ? 'text-red-600' : kindText(r)),
     },
     {
       id: 'time',
@@ -556,6 +566,9 @@ export class TurnExecutionComponent {
   protected readonly kindLabel = (r: ExecRow) => KIND_LABELS[r.kind];
   protected readonly icon = (r: ExecRow) => KIND_ICONS[r.kind];
   protected readonly deliveryLabel = deliveryLabel;
+  /** "provider_error" → "Provider error". */
+  protected readonly statusLabel = (status: string | null | undefined) =>
+    status ? status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, ' ') : 'Error';
   protected readonly asTool = (r: ExecRow) => (r.kind === 'tool' ? r.data : null);
   protected readonly asIteration = (r: ExecRow) => (r.kind === 'iteration' ? r.data : null);
   protected readonly asLlm = (r: ExecRow) => (r.kind === 'llm' ? r.data : null);

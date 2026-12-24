@@ -105,6 +105,7 @@ export {
   type ProjectCreateRequest,
   type ProjectFile,
   type ProjectFileStatus,
+  type ProjectSearchRequest,
   type ProjectSearchResult,
   type ProjectUpdateRequest,
 } from './lib/services/project.service';
@@ -128,3 +129,4 @@ export { PageBreadcrumbs, type PageCrumb } from './lib/ui/breadcrumbs/page-bread
 export { BreadcrumbBarComponent } from './lib/ui/breadcrumbs/breadcrumb-bar.component';
 export { LOGS_ROUTES, USER_LOGS_ROUTE } from './lib/ui/logs/logs.routes';
 export { AgentTestSessions, type AgentTestSession, type TestVersionChoice } from './lib/services/agent-test-sessions';
+export * from './lib/services/chunk-reload';

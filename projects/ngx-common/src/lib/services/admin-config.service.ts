@@ -228,6 +228,8 @@ export interface AgentTestChunk {
   thought: string;
   status: string;
   is_final: boolean;
+  /** The agent named by `id` failed. */
+  error: boolean;
   execution: TurnResponse | null;
 }
 

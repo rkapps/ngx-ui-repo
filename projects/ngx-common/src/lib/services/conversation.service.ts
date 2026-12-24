@@ -80,6 +80,8 @@ export interface CompletionChunkResponse {
   thinking: string;
   status: string;
   is_final: boolean;
+  /** The agent named by `id` failed. */
+  error: boolean;
   usage: unknown | null;
   tool_call: unknown | null;
 }

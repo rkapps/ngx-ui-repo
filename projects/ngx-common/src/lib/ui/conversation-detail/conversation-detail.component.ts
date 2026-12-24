@@ -161,6 +161,7 @@ function readSplitPreference(): boolean | null {
             [messages]="chatMessages()"
             [loading]="loadingTurns()"
             [status]="streamingStatus()"
+            [errorAgents]="errorAgents()"
             [errorMessage]="streamError()"
           />
         } @else {
@@ -169,6 +170,7 @@ function readSplitPreference(): boolean | null {
             [messages]="chatMessages()"
             [loading]="loadingTurns()"
             [status]="streamingStatus()"
+            [errorAgents]="errorAgents()"
             [errorMessage]="streamError()"
             [clearTrigger]="clearPromptTrigger()"
             [suggestedPrompts]="suggestedPrompts()"
@@ -321,6 +323,7 @@ export class ConversationDetailComponent implements OnInit, OnDestroy {
   protected readonly turns = signal<Turn[]>([]);
   protected readonly loadingTurns = signal(true);
   protected readonly streamingStatus = signal('');
+  protected readonly errorAgents = signal<string[]>([]);
   protected readonly streamError = signal<string | null>(null);
   protected readonly clearPromptTrigger = signal(0);
   protected readonly suggestedPrompts = signal<string[]>([]);
@@ -364,6 +367,7 @@ export class ConversationDetailComponent implements OnInit, OnDestroy {
       this.turnExtras.set({});
       this.streamingTurn.set(null);
       this.streamError.set(null);
+      this.errorAgents.set([]);
       this.loadingTurns.set(true);
       this.suggestedPrompts.set([]);
 
@@ -484,6 +488,7 @@ export class ConversationDetailComponent implements OnInit, OnDestroy {
     this.lastSentText = text;
     this.restorePrompt.set('');
     this.streamError.set(null);
+    this.errorAgents.set([]);
     this.suggestedPrompts.set([]);
     this.streamingStatus.set('Assistant is responding');
     this.streamingTurn.set({ id: tempId, userContent: text, assistantContent: '', streaming: true });
@@ -499,6 +504,7 @@ export class ConversationDetailComponent implements OnInit, OnDestroy {
         if (event.type !== 'message') return show();
 
         const chunk = event.data;
+        if (chunk.error) this.errorAgents.update(ids => (ids.includes(chunk.id) ? ids : [...ids, chunk.id]));
         if (chunk.status && chunk.status !== lastStatus) {
           lastStatus = chunk.status;
           const sep = statusAccumulated && !statusAccumulated.endsWith('\n') ? ' ' : '';
@@ -520,7 +526,8 @@ export class ConversationDetailComponent implements OnInit, OnDestroy {
           return;
         }
         this.turnExtras.update(x => ({ ...x, [tempId]: extras }));
-        this.clearStatusAfterDelay();
+        // A failed agent stays on screen until the next prompt.
+        if (!this.errorAgents().length) this.clearStatusAfterDelay();
         this.suggestedPrompts.set(extractSuggestedPrompts(accumulated));
         const newTurn: Turn = {
           id: tempId,
@@ -553,6 +560,7 @@ export class ConversationDetailComponent implements OnInit, OnDestroy {
 
     const streaming = this.streamingTurn();
     this.streamingStatus.set('');
+    this.errorAgents.set([]);
     this.streamingTurn.set(null);
     if (!streaming) return;
 

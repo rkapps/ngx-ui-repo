@@ -45,16 +45,27 @@ export interface ProjectUpdateRequest {
   description: string | null;
 }
 
-/** One matching chunk from `POST /projects/{id}/search`. */
+/** One matching chunk from `POST /projects/{id}/search`, best first. */
 export interface ProjectSearchResult {
-  chunk_id: string;
+  project_id: string;
   file_id: string;
   file_name: string;
-  page: number;
-  seq: number;
+  file_description: string;
+  document_date?: string;
+  page_number: number;
+  heading?: string;
   text: string;
-  /** Cosine similarity — compare within one search, not across searches. */
+  /** Fused (rank-based) score, around 0.01–0.03: for ordering only, not a similarity. */
   score: number;
+}
+
+/** `POST /projects/{id}/search` body; optional fields left out use the server defaults. */
+export interface ProjectSearchRequest {
+  file_ids: string[];
+  queries: string[];
+  top_k?: number;
+  /** 0–1: minimum similarity for a semantic match (keyword matches aren't filtered). */
+  min_score?: number;
 }
 
 /** `POST /projects` body; leave optional fields out to use the server defaults. */
@@ -83,11 +94,9 @@ export class ProjectService {
     return this.http.post<Project>(`${this.base}/projects`, request);
   }
 
-  /** Semantic search over the given files' indexed chunks (`top_k` omitted → the server's default). */
-  searchProject(projectId: string, fileIds: string[], q: string, topK?: number | null): Observable<ProjectSearchResult[]> {
-    const body: { file_ids: string[]; q: string; top_k?: number } = { file_ids: fileIds, q };
-    if (topK != null) body.top_k = topK;
-    return this.http.post<ProjectSearchResult[]>(`${this.base}/projects/${encodeURIComponent(projectId)}/search`, body);
+  /** Keyword + semantic search over the given files' indexed chunks, merged across the queries. */
+  searchProject(projectId: string, request: ProjectSearchRequest): Observable<ProjectSearchResult[]> {
+    return this.http.post<ProjectSearchResult[]>(`${this.base}/projects/${encodeURIComponent(projectId)}/search`, request);
   }
 
   updateProject(projectId: string, request: ProjectUpdateRequest): Observable<Project> {

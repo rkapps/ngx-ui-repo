@@ -96,6 +96,7 @@ interface SubAgentNode { id: string; depth: number; role?: 'delivery' | 'synthes
             class="min-h-0 flex-1"
             [messages]="messages()"
             [status]="status()"
+            [errorAgents]="errorAgents()"
             [statusBusy]="generating()"
             [errorMessage]="error()"
             [generating]="generating()"
@@ -438,6 +439,7 @@ export class AgentTestComponent {
   protected readonly messages = computed(() => this.session().messages);
   protected readonly generating = signal(false);
   protected readonly status = signal('');
+  protected readonly errorAgents = signal<string[]>([]);
   protected readonly error = signal<string | null>(null);
   protected readonly clearTrigger = signal(0);
   private run$: Subscription | null = null;
@@ -566,6 +568,7 @@ export class AgentTestComponent {
     this.generating.set(true);
     this.error.set(null);
     this.status.set('');
+    this.errorAgents.set([]);
     this.clearTrigger.update(n => n + 1);
 
     // Defensive: never let an earlier stream's events or completion reach this run.
@@ -594,6 +597,7 @@ export class AgentTestComponent {
         if (event.type === 'attachment') return patch({ attachment: event.attachment });
         if (event.type === 'attachment_failed') return patch({ attachmentFailed: event.reason });
         const chunk = event.data;
+        if (chunk.error) this.errorAgents.update(ids => (ids.includes(chunk.id) ? ids : [...ids, chunk.id]));
         // Statuses accumulate as sent — the backend already formats them (line breaks included).
         if (chunk.status) this.status.update(prev => prev + chunk.status);
         // The run (spinner) lasts until the stream ends, not the final chunk: the PDF follows it.

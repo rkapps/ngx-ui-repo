@@ -87,6 +87,16 @@ export interface AgentResponse {
   content: string;
   usage: TokenUsage;
   duration_ms: number;
+  /** How the run ended. Absent on older executions. */
+  status?: 'completed' | 'truncated' | 'max_iterations' | 'provider_error' | 'stream_error' | null;
+  /** Set when the run failed. */
+  error?: AgentError | null;
+}
+
+export interface AgentError {
+  /** The iteration that failed (1-based). */
+  iteration: number;
+  message: string;
 }
 
 /** What a turn delivered beyond the screen, as the delivery agent decided (clamped to what's allowed). */
@@ -304,7 +314,7 @@ function turnNode(turn: TurnResponse, id: string, depth: number, kind: 'turn' | 
   // The orchestrator is the pipeline itself, so its row is just "Orchestrator" (the id is in its details).
   const prefix = { synthesizer: 'Synthesizer · ', delivery: 'Delivery · ' }[kind as string] ?? '';
   const label = kind === 'orchestrator' ? 'Orchestrator' : prefix + turn.agent_id;
-  return node(id, depth, { kind, label, meta, duration_ms: duration, error: anyError(children), data: { turn, agent } }, children);
+  return node(id, depth, { kind, label, meta, duration_ms: duration, error: !!agent?.error || anyError(children), data: { turn, agent } }, children);
 }
 
 function pipelineNode(ex: TurnExecution, id: string, depth: number): ExecNode {

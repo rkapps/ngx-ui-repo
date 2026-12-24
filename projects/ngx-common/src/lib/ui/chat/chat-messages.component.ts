@@ -6,6 +6,23 @@ import { ChatMessage } from './chat-message';
 import { MessageRendererComponent } from '../message-renderer/message-renderer.component';
 
 /** The message thread half of `ngx-chat`, independently placeable from `ngx-chat-prompt`. */
+/** The status cut into plain and failed-agent parts; a failed agent the status never named gets its own line. */
+export function splitStatus(status: string, errorAgents: string[]): { text: string; error: boolean }[] {
+  if (!errorAgents.length) return status ? [{ text: status, error: false }] : [];
+  // Longest first, and whole ids only, so "news" doesn't colour part of "news-sentiment".
+  const ids = [...errorAgents].sort((a, b) => b.length - a.length).map(id => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const parts = status
+    .split(new RegExp(`(?<![\\w-])(${ids.join('|')})(?![\\w-])`))
+    .map((text, i) => ({ text, error: i % 2 === 1 }))
+    .filter(part => part.text);
+  for (const id of errorAgents) {
+    if (parts.some(part => part.error && part.text === id)) continue;
+    if (parts.length) parts.push({ text: '\n', error: false });
+    parts.push({ text: id, error: true });
+  }
+  return parts;
+}
+
 @Component({
   selector: 'ngx-chat-messages',
   standalone: true,
@@ -15,7 +32,7 @@ import { MessageRendererComponent } from '../message-renderer/message-renderer.c
     <!-- Streaming status — slides open with content, always in DOM to avoid layout shift -->
     <div
       class="shrink-0 overflow-hidden transition-[max-height] duration-300 ease-in-out"
-      [class]="status() ? 'max-h-32' : 'max-h-0'"
+      [class]="statusParts().length ? 'max-h-32' : 'max-h-0'"
     >
       <div class="flex items-start gap-3 border-b border-border bg-primary-50/70 px-6 py-4">
         @if (statusBusy()) {
@@ -25,7 +42,7 @@ import { MessageRendererComponent } from '../message-renderer/message-renderer.c
         }
         <!-- flex-col-reverse: scrolls from the bottom, so the newest of several status lines shows. -->
         <div class="flex max-h-24 flex-1 flex-col-reverse overflow-y-auto">
-          <div class="whitespace-pre-line text-sm text-primary-700">{{ status() }}</div>
+          <div class="whitespace-pre-line text-sm text-primary-700">@for (part of statusParts(); track $index) {<span [class.font-semibold]="part.error" [class.text-red-600]="part.error">{{ part.text }}</span>}</div>
         </div>
       </div>
     </div>
@@ -125,6 +142,9 @@ export class ChatMessagesComponent implements AfterViewInit, OnDestroy {
   readonly status = input('');
   /** Spinner beside the status while true; a check mark once the work is done (status kept on screen). */
   readonly statusBusy = input(true);
+  /** Ids of agents that failed: their names show red in the status. */
+  readonly errorAgents = input<string[]>([]);
+  protected readonly statusParts = computed(() => splitStatus(this.status(), this.errorAgents()));
   readonly errorMessage = input<string | null>(null);
   /** Scroll to the latest message the first time messages appear (e.g. on mount with existing history). */
   readonly autoScrollOnLoad = input(true);

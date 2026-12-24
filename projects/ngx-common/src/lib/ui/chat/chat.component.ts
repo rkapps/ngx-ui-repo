@@ -20,6 +20,7 @@ import { ChatPromptComponent } from './chat-prompt.component';
         [loading]="loading()"
         [status]="status()"
         [statusBusy]="statusBusy()"
+        [errorAgents]="errorAgents()"
         [errorMessage]="errorMessage()"
         [autoScrollOnLoad]="autoScrollOnLoad()"
         [fillViewport]="fillViewport()"
@@ -46,6 +47,7 @@ export class ChatComponent {
   readonly status = input('');
   /** See `ngx-chat-messages`: spinner while true, a check mark once done. */
   readonly statusBusy = input(true);
+  readonly errorAgents = input<string[]>([]);
   readonly errorMessage = input<string | null>(null);
   readonly autoScrollOnLoad = input(true);
   readonly clearTrigger = input<number>(0);
